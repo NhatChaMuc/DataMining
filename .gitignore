@@ -1,0 +1,15 @@
+data/raw/*
+data/processed/*
+bosch-production-line-performance.zip
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+*.pyc
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+venv/
+results/*
+!results/.gitkeep
+reports/*
+!reports/.gitkeep
+

@@ -99,11 +99,3 @@ Chạy lần lượt các notebook trong thư mục `notebooks/` (mọi bước 
 3. `03_anomaly_detection.ipynb` *(~4–6 phút)*: Chạy Isolation Forest và LOF trên tập sản phẩm đạt, xuất điểm bất thường.
 4. `04_supervised_and_ablation.ipynb` *(~3–5 phút)*: Chạy mô hình phân lớp có giám sát, thí nghiệm tỷ lệ nhãn lỗi (10%, 25%, 50%, 100%) và xuất bảng so sánh ra `results/`.
 5. `05_error_and_path_analysis.ipynb` *(~2 phút)*: Phân tích 20 trường hợp bất thường điển hình và tổng hợp các lộ trình sản xuất có tỷ lệ lỗi cao nhất.
-
----
-
-## 6. Phân công công việc nhóm
-
-* **Thành viên 1:** Đọc dữ liệu theo khối, EDA cấu trúc dây chuyền/trạm, tách tập Test giữ tỷ lệ thật, xây dựng đặc trưng lộ trình (`Routing Features`).
-* **Thành viên 2:** Triển khai nhóm thuật toán Phát hiện bất thường (`Isolation Forest`, `LOF`), tối ưu giảm chiều PCA, phân tích 20 trường hợp bất thường điển hình.
-* **Thành viên 3:** Triển khai nhóm thuật toán Phân lớp có giám sát (`LightGBM`/`Random Forest`), thực hiện thí nghiệm độ nhạy theo tỷ lệ nhãn lỗi (10%–100%) và phần mở rộng.

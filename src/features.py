@@ -44,22 +44,24 @@ def drop_sparse_columns(
 
 def routing_features(frame: pd.DataFrame) -> pd.DataFrame:
     """Create one binary feature per station indicating whether it was visited."""
-    result = pd.DataFrame(index=frame.index)
+    features = {}
     for station, columns in station_columns(frame).items():
-        result[f"ROUTE_{station}"] = frame[columns].notna().any(axis=1).astype(np.int8)
-    return result
+        features[f"ROUTE_{station}"] = (
+            frame[columns].notna().any(axis=1).astype(np.int8)
+        )
+    return pd.DataFrame(features, index=frame.index)
 
 
 def station_statistics(frame: pd.DataFrame) -> pd.DataFrame:
     """Create mean, standard deviation, minimum and maximum per station."""
-    result = pd.DataFrame(index=frame.index)
+    features = {}
     for station, columns in station_columns(frame).items():
         values = frame[columns]
-        result[f"STAT_{station}_mean"] = values.mean(axis=1)
-        result[f"STAT_{station}_std"] = values.std(axis=1)
-        result[f"STAT_{station}_min"] = values.min(axis=1)
-        result[f"STAT_{station}_max"] = values.max(axis=1)
-    return result
+        features[f"STAT_{station}_mean"] = values.mean(axis=1)
+        features[f"STAT_{station}_std"] = values.std(axis=1)
+        features[f"STAT_{station}_min"] = values.min(axis=1)
+        features[f"STAT_{station}_max"] = values.max(axis=1)
+    return pd.DataFrame(features, index=frame.index)
 
 
 @dataclass

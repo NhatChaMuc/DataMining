@@ -167,12 +167,15 @@ def prepare_stratified_split(
     train_dir: str | Path,
     test_dir: str | Path,
     test_size: float = 0.20,
+    train_normal_fraction: float = 0.10,
     random_state: int = 42,
     chunksize: int = 100_000,
 ) -> dict[str, object]:
     """Create exact class-stratified Train/Test Parquet chunks in two passes."""
     if not 0 < test_size < 1:
         raise ValueError("test_size must be between 0 and 1")
+    if not 0 <= train_normal_fraction <= 1:
+        raise ValueError("train_normal_fraction must be between 0 and 1")
 
     source = Path(source)
     train_dir = Path(train_dir)
@@ -194,19 +197,38 @@ def prepare_stratified_split(
 
     hashes = np.concatenate(hash_arrays)
     labels = np.concatenate(label_arrays)
-    thresholds = {}
+    test_thresholds = {}
     test_counts = {}
+    train_normal_threshold = np.uint64(0)
+    train_normal_count = 0
+    target_train_counts = {}
     for label in np.unique(labels):
         class_hashes = hashes[labels == label]
         test_count = int(round(len(class_hashes) * test_size))
         test_counts[int(label)] = test_count
         if test_count:
-            thresholds[int(label)] = np.partition(
+            test_thresholds[int(label)] = np.partition(
                 class_hashes,
                 test_count - 1,
             )[test_count - 1]
         else:
-            thresholds[int(label)] = np.uint64(0)
+            test_thresholds[int(label)] = np.uint64(0)
+
+        train_pool = class_hashes[
+            class_hashes > test_thresholds[int(label)]
+        ]
+        if int(label) == 0:
+            train_normal_count = int(
+                round(len(train_pool) * train_normal_fraction)
+            )
+            target_train_counts[0] = train_normal_count
+            if train_normal_count:
+                train_normal_threshold = np.partition(
+                    train_pool,
+                    train_normal_count - 1,
+                )[train_normal_count - 1]
+        else:
+            target_train_counts[int(label)] = len(train_pool)
 
     train_counts: Counter[int] = Counter()
     test_counts_actual: Counter[int] = Counter()
@@ -217,13 +239,28 @@ def prepare_stratified_split(
         test_mask = np.fromiter(
             (
                 test_counts[int(label)] > 0
-                and chunk_hashes[position] <= thresholds[int(label)]
+                and chunk_hashes[position] <= test_thresholds[int(label)]
                 for position, label in enumerate(chunk["Response"].to_numpy())
             ),
             dtype=bool,
             count=len(chunk),
         )
-        train_chunk = chunk.loc[~test_mask]
+        train_mask = np.fromiter(
+            (
+                not test_mask[position]
+                and (
+                    int(label) == 1
+                    or (
+                        train_normal_count > 0
+                        and chunk_hashes[position] <= train_normal_threshold
+                    )
+                )
+                for position, label in enumerate(chunk["Response"].to_numpy())
+            ),
+            dtype=bool,
+            count=len(chunk),
+        )
+        train_chunk = chunk.loc[train_mask]
         test_chunk = chunk.loc[test_mask]
         train_counts.update(train_chunk["Response"].to_numpy().tolist())
         test_counts_actual.update(test_chunk["Response"].to_numpy().tolist())
@@ -237,22 +274,32 @@ def prepare_stratified_split(
             test_chunk.to_parquet(test_path, index=False)
             test_paths.append(test_path)
 
-    target_counts = {
+    target_test_counts = {
         int(label): int(count) for label, count in test_counts.items()
     }
-    actual_counts = {
+    actual_test_counts = {
         int(label): int(count) for label, count in test_counts_actual.items()
     }
-    if actual_counts != target_counts:
+    if actual_test_counts != target_test_counts:
         raise RuntimeError(
-            f"Stratified split count mismatch: target={target_counts}, "
-            f"actual={actual_counts}"
+            f"Test split count mismatch: target={target_test_counts}, "
+            f"actual={actual_test_counts}"
+        )
+
+    actual_train_counts = {
+        int(label): int(count) for label, count in train_counts.items()
+    }
+    if actual_train_counts != target_train_counts:
+        raise RuntimeError(
+            f"Train sample count mismatch: target={target_train_counts}, "
+            f"actual={actual_train_counts}"
         )
 
     summary = {
         "source": str(source),
         "random_state": random_state,
         "test_size": test_size,
+        "train_normal_fraction": train_normal_fraction,
         "row_count": row_count,
         "train_row_count": sum(train_counts.values()),
         "test_row_count": sum(test_counts_actual.values()),
@@ -264,6 +311,10 @@ def prepare_stratified_split(
         },
         "target_test_counts": {
             str(label): int(count) for label, count in sorted(test_counts.items())
+        },
+        "target_train_counts": {
+            str(label): int(count)
+            for label, count in sorted(target_train_counts.items())
         },
     }
     (train_dir.parent / "split_summary.json").write_text(

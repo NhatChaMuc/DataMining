@@ -12,4 +12,5 @@ results/*
 !results/.gitkeep
 reports/*
 !reports/.gitkeep
+*.docx
 

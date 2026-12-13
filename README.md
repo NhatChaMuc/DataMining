@@ -80,8 +80,8 @@ dm26-12-defect-detection/
 ### Bước 1: Clone repository và cài đặt thư viện
 
 ```bash
-git clone <link-repository-cua-nhom>
-cd dm26-12-defect-detection
+git clone https://github.com/NhatChaMuc/DataMining
+cd DataMining
 pip install -r requirements.txt
 ```
 

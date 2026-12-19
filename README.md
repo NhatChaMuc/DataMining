@@ -10,7 +10,7 @@ Dự án này giải quyết bài toán thực tiễn của kỹ sư chất lư�
 2. **Phân lớp có giám sát (Supervised Classification):** Học từ cả sản phẩm đạt và sản phẩm lỗi với các mức độ sẵn có nhãn khác nhau (10%, 25%, 50%, 100%).
 
 * **Đầu vào:** Các chỉ số đo lường cảm biến ẩn danh và dấu vết lộ trình sản phẩm đi qua các trạm (`L{dây_chuyền}_S{trạm}_F{đặc_trưng}`).
-* **Đầu ra:** Điểm bất thường (Anomaly Score) hoặc xác suất lỗi của từng sản phẩm; danh sách các trạm/lộ trình sản xuất có nguy cơ gây lỗi cao.
+* **Đầu ra:** Điểm bất thường hoặc xác suất lỗi của từng sản phẩm; các trường hợp rủi ro cao và thống kê liên hệ giữa lộ trình trạm với tỷ lệ lỗi.
 * **Chỉ số đánh giá chính:**
   * Đánh giá theo ngân sách kiểm tra chất lượng thực tế (chỉ kiểm tra được **0,5%**, **1%**, hoặc **2%** sản phẩm): `Precision@k` và `Recall@k`.
   * Đánh giá tổng thể trên dữ liệu mất cân bằng cực mạnh: `PR-AUC` và `MCC` *(Không dùng Accuracy làm chỉ số chính do dự đoán toàn bộ "đạt" đã đạt 99,42%)*.
@@ -47,11 +47,13 @@ Dự án này giải quyết bài toán thực tiễn của kỹ sư chất lư�
 ## 4. Cấu trúc thư mục dự án
 
 ```text
-dm26-12-defect-detection/
+DataMining/
 ├── README.md                   # Hướng dẫn cài đặt, cấu trúc và quy trình tái lập kết quả
 ├── requirements.txt            # Danh sách thư viện và phiên bản cố định
-├── data/                       # Hướng dẫn tải dữ liệu (không chứa file dữ liệu thô)
-│   └── download_data.md
+├── data/
+│   ├── download_data.md        # Hướng dẫn tải dữ liệu
+│   ├── raw/                    # CSV nguồn (không commit)
+│   └── processed/              # Parquet đã chia tập, feature và prediction (không commit)
 ├── notebooks/                  # Các notebook thực nghiệm theo từng giai đoạn
 │   ├── 01_eda_and_sampling.ipynb       # Đọc theo chunk, phân tích cấu trúc trạm, chia Test giữ tỷ lệ thật
 │   ├── 02_feature_engineering.ipynb    # Lọc cột thiếu >95%, tạo đặc trưng lộ trình (Routing) & thống kê trạm
@@ -60,7 +62,7 @@ dm26-12-defect-detection/
 │   └── 05_error_and_path_analysis.ipynb# Phân tích 20 ca bất thường điển hình & lộ trình nguy cơ cao
 ├── src/                        # Mã nguồn sạch, tái sử dụng (Modular Pipeline)
 │   ├── data_loader.py          # Hàm đọc chunksize, ép kiểu float32 và lưu định dạng Parquet
-│   ├── features.py             # Trích xuất đặc trưng lộ trình đi qua trạm & giảm chiều PCA
+│   ├── features.py             # Lọc cột thưa, routing và thống kê theo trạm
 │   ├── models.py               # Đóng gói mô hình Anomaly Detection & Supervised Classifiers
 │   └── metrics.py              # Tính Precision@k, Recall@k (0.5%, 1%, 2%), PR-AUC, MCC
 ├── results/                    # Lưu bảng kết quả (.csv) và biểu đồ (.png) phục vụ báo cáo
@@ -73,9 +75,11 @@ dm26-12-defect-detection/
 
 ### Yêu cầu phần cứng & Tối ưu bộ nhớ
 * **Cấu hình tối thiểu:** Laptop **8 GB RAM** (khuyến nghị 16 GB RAM), không bắt buộc GPU.
-* **Chiến lược tối ưu RAM:**
-  1. Dữ liệu `train_numeric.csv` được đọc theo từng khối (`chunksize=100_000`) và ép kiểu xuống `float32`.
-  2. Tách tập **Test giữ nguyên tỷ lệ lỗi thật (~0,58%)** trước khi lấy mẫu (giữ 100% sản phẩm lỗi + 10–20% sản phẩm đạt cho tập Train) và lưu ra file `.parquet` để tăng tốc độ chạy lại.
+* **Chiến lược xử lý dữ liệu:**
+  1. `train_numeric.csv` được đọc theo từng khối (`chunksize=100_000`); đặc trưng cảm biến được ép về `float32`.
+  2. Chia Test phân tầng 20%, giữ tỷ lệ lỗi gần tỷ lệ gốc (~0,58%).
+  3. Tập Train lấy toàn bộ sản phẩm lỗi còn lại và 10% sản phẩm đạt còn lại; các tập được lưu thành nhiều file Parquet để giới hạn bộ nhớ và tái sử dụng.
+  4. File CSV, Parquet và kết quả sinh ra đã được ignore bởi Git; không push dữ liệu hoặc artifact dung lượng lớn.
 
 ### Bước 1: Clone repository và cài đặt thư viện
 
@@ -85,17 +89,26 @@ cd DataMining
 pip install -r requirements.txt
 ```
 
-*(Các thư viện chính: `python>=3.10`, `pandas`, `numpy`, `pyarrow`, `scikit-learn`, `lightgbm`, `matplotlib`, `seaborn`)*
+*Các thư viện được pin trong `requirements.txt`. Dự án đã được kiểm tra với Python 3.13; scikit-learn 1.7.2 và LightGBM 4.6.0 là các phiên bản tương thích.*
 
 ### Bước 2: Tải dữ liệu
 1. Truy cập trang cuộc thi [Bosch Production Line Performance trên Kaggle](https://www.kaggle.com/c/bosch-production-line-performance/data) và chấp nhận điều khoản.
-2. Tải file `train_numeric.csv.zip` (và `train_date.csv.zip` nếu dùng đặc trưng thời gian), giải nén vào thư mục `data/raw/`.
+2. Tải `train_numeric.csv.zip`, giải nén file bên trong thành `data/raw/train_numeric.csv`.
+3. `train_date.csv` hiện chưa được sử dụng trong pipeline notebook.
 
 ### Bước 3: Thứ tự chạy quy trình (Tái lập kết quả)
-Chạy lần lượt các notebook trong thư mục `notebooks/` (mọi bước chia dữ liệu và lấy mẫu đều cố định `random_state=42`):
+Chạy lần lượt các notebook trong thư mục `notebooks/` từ thư mục gốc repository. Có thể mở JupyterLab bằng:
 
-1. `01_eda_and_sampling.ipynb` *(~3–5 phút)*: Phân tích tỷ lệ thiếu theo trạm, tách tập Test chuẩn và xuất dữ liệu đã thu gọn sang `data/processed/`.
-2. `02_feature_engineering.ipynb` *(~2–3 phút)*: Tạo đặc trưng lộ trình trạm và lưu ma trận đặc trưng.
-3. `03_anomaly_detection.ipynb` *(~4–6 phút)*: Chạy Isolation Forest và LOF trên tập sản phẩm đạt, xuất điểm bất thường.
-4. `04_supervised_and_ablation.ipynb` *(~3–5 phút)*: Chạy mô hình phân lớp có giám sát, thí nghiệm tỷ lệ nhãn lỗi (10%, 25%, 50%, 100%) và xuất bảng so sánh ra `results/`.
-5. `05_error_and_path_analysis.ipynb` *(~2 phút)*: Phân tích 20 trường hợp bất thường điển hình và tổng hợp các lộ trình sản xuất có tỷ lệ lỗi cao nhất.
+```bash
+jupyter lab
+```
+
+Mọi bước chia dữ liệu và lấy mẫu dùng `random_state=42`.
+
+1. `01_eda_and_sampling.ipynb`: EDA theo chunk, báo cáo thiếu theo cột/trạm, trực quan hóa, chia Test phân tầng và lấy mẫu Train.
+2. `02_feature_engineering.ipynb`: Fit bộ lọc cột trên Train, tạo routing và thống kê trạm, lưu `train_features.parquet` và `test_features.parquet`.
+3. `03_anomaly_detection.ipynb`: Fit Isolation Forest và LOF chỉ trên Normal Train; dùng PCA cho các thí nghiệm tương ứng, đánh giá trên Test.
+4. `04_supervised_and_ablation.ipynb`: So sánh Random Forest/LightGBM theo 10%, 25%, 50%, 100% nhãn lỗi và ablation nhóm đặc trưng.
+5. `05_error_and_path_analysis.ipynb`: Xuất top-20 anomaly/supervised cases, xếp hạng trạm theo defect rate/lift và lưu biểu đồ phân tích.
+
+Các kết quả tái lập được lưu trong `results/` và `data/processed/`. Notebook 05 dùng tỷ lệ lỗi theo trạm trên tập Test để phân tích liên hệ; đây là thống kê quan sát, không chứng minh quan hệ nhân quả.

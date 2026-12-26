@@ -112,3 +112,8 @@ Mọi bước chia dữ liệu và lấy mẫu dùng `random_state=42`.
 5. `05_error_and_path_analysis.ipynb`: Xuất top-20 anomaly/supervised cases, xếp hạng trạm theo defect rate/lift và lưu biểu đồ phân tích.
 
 Các kết quả tái lập được lưu trong `results/` và `data/processed/`. Notebook 05 dùng tỷ lệ lỗi theo trạm trên tập Test để phân tích liên hệ; đây là thống kê quan sát, không chứng minh quan hệ nhân quả.
+
+
+## 6. Pipeline nâng cấp (thực nghiệm)
+
+Xem [UPGRADE.md](UPGRADE.md) để chạy pipeline đa nguồn, ensemble và tối ưu ngưỡng Precision/Recall ≥ 70%. Pipeline gốc vẫn được giữ nguyên. Mục tiêu 70% chưa được xác nhận trên bộ dữ liệu thật.

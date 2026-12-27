@@ -1,5 +1,4 @@
-# Pipeline nâng cấp — mục tiêu Precision/Recall ≥ 70%
-
+# Pipeline nâng cấp
 Pipeline mới nằm độc lập với 5 notebook gốc. Mục tiêu là **phân loại theo ngưỡng
 linh hoạt**, không thay đổi định nghĩa Precision@1% / Recall@1%. Mục tiêu là
 tham vọng, chưa có bảo đảm đạt được trên dữ liệu Bosch thật.

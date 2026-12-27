@@ -1,7 +1,9 @@
 # Pipeline nâng cấp
 Pipeline mới nằm độc lập với 5 notebook gốc. Mục tiêu là **phân loại theo ngưỡng
-linh hoạt**, không thay đổi định nghĩa Precision@1% / Recall@1%. Mục tiêu là
-tham vọng, chưa có bảo đảm đạt được trên dữ liệu Bosch thật.
+linh hoạt**, không thay đổi định nghĩa Precision@1% / Recall@1%. Pipeline
+chọn operating point trên validation/calibration theo ngưỡng tối thiểu
+Precision 55% và Recall 45%; mục tiêu chưa được bảo đảm trên dữ liệu Bosch
+thật. Có thể đặt ngưỡng cao hơn bằng `--target-precision` và `--target-recall`.
 
 ## Cài đặt và dữ liệu (Windows PowerShell)
 
@@ -73,10 +75,12 @@ thí nghiệm cũ). Cấu hình mặc định không dùng context/ID.
    danh mục (có rủi ro va chạm hash và thứ tự số nhân tạo).
 4. LightGBM: ba cấu hình độ sâu/độ mất cân bằng; XGBoost và CatBoost tùy chọn.
    Early stopping theo PR trên Validation. Chọn mô hình hoặc ensemble dựa
-   trên khả năng đạt đồng thời hai mục tiêu tại Validation. Không tune Test.
+   trên khả năng đạt đồng thời hai mục tiêu tại Validation. Mặc định là
+   Precision ≥55% và Recall ≥45%. Không tune Test.
 5. Chọn ngưỡng trên Calibration riêng: nếu đạt mục tiêu, ưu tiên Recall
-   cao nhất; nếu không, tối đa hóa mức đạt mục tiêu nhỏ hơn (Precision/0.7,
-   Recall/0.7). Các điểm bằng score được xử lý cùng nhóm.
+   cao nhất; nếu không, tối đa hóa mức đạt mục tiêu nhỏ hơn (Precision/mục
+   tiêu Precision, Recall/mục tiêu Recall). Các điểm bằng score được xử lý
+   cùng nhóm.
 6. Khóa ngưỡng, model và feature list, sau đó đánh giá Test. Không điều chỉnh
    ngưỡng dựa vào nhãn Test; báo `target_met: false` nếu chưa đạt.
    Score mô hình có trọng số không nhất thiết là xác suất đã hiệu chuẩn.
@@ -93,9 +97,9 @@ Trong `results/upgrade_v1/`:
 - `*.joblib`: model nội bộ, chỉ load artifact đáng tin cậy do chính pipeline tạo.
 
 Trên Test gốc, 1.376 lỗi / 236.750 sản phẩm và k=2.368 ở ngân sách 1%;
-Precision@1% tối đa 58,11% kể cả mô hình hoàn hảo. Precision ≥70% và
-Recall ≥70% có thể xét tại ngưỡng linh hoạt, nhưng không thể cam kết
-trên dữ liệu thật trước khi huấn luyện.
+Precision@1% tối đa 58,11% kể cả mô hình hoàn hảo. Mục tiêu Precision 55% /
+Recall 45% được chọn tại ngưỡng linh hoạt, nhưng không thể cam kết trên dữ
+liệu thật trước khi huấn luyện.
 
 ## Kiểm thử
 

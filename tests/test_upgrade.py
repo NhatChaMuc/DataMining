@@ -20,7 +20,7 @@ class UpgradeTests(unittest.TestCase):
             idx = np.flatnonzero(y == label)
             expected = idx[np.argsort(h[idx])[:round(len(idx)*.2)]]
             self.assertEqual(set(expected), set(np.flatnonzero((y==label)&(assignments=="test"))))
-        target = select_threshold([1,0,1,0], [.9,.9,.7,.1])
+        target = select_threshold([1,0,1,0], [.9,.9,.7,.1], .70, .70)
         self.assertFalse(target["target_met"])
         result = evaluate([1,0,1,0], [.9,.9,.7,.1], target["threshold"])
         self.assertEqual(target["flagged"], result["flagged"])
@@ -32,6 +32,14 @@ class UpgradeTests(unittest.TestCase):
         self.assertTrue(op["target_met"])
         result = evaluate(labels, scores, op["threshold"])
         self.assertAlmostEqual(result["budgets"]["1.0%"]["precision_ceiling"], .6)
+
+    def test_default_threshold_targets_match_requested_floor(self):
+        labels = np.r_[1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, np.zeros(89)]
+        scores = np.arange(len(labels), 0, -1, dtype=float)
+        op = select_threshold(labels, scores)
+        self.assertTrue(op["target_met"])
+        self.assertGreaterEqual(op["precision"], .55)
+        self.assertGreaterEqual(op["recall"], .45)
 
     def test_end_to_end_synthetic(self):
         rng = np.random.default_rng(5)

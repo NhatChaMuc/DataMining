@@ -23,8 +23,8 @@ def main():
     parser.add_argument("--models", nargs="+", choices=["lgbm","xgb","cat","hist"], default=["lgbm"])
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--estimators", type=int, default=1500)
-    parser.add_argument("--target-precision", type=float, default=.7)
-    parser.add_argument("--target-recall", type=float, default=.7)
+    parser.add_argument("--target-precision", type=float, default=.55)
+    parser.add_argument("--target-recall", type=float, default=.45)
     args = parser.parse_args()
     if args.stage in ("prepare", "all"):
         print(prepare(args.raw, args.prepared, args.chunksize, args.seed,

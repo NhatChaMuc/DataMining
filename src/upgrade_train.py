@@ -96,7 +96,7 @@ def pick_blend(y, scores, p, r):
 
 
 def run(root, output, names=("lgbm",), seed=42, threads=4, estimators=1500,
-        target_precision=.70, target_recall=.70):
+        target_precision=.55, target_recall=.45):
     root, output = Path(root), Path(output)
     manifest = json.loads((root/"manifest.json").read_text(encoding="utf-8"))
     output.mkdir(parents=True, exist_ok=True)

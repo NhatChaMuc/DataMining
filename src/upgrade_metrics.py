@@ -13,7 +13,7 @@ def _arrays(y, scores):
     return y.astype(np.int64), scores
 
 
-def select_threshold(y, scores, target_precision=.70, target_recall=.70):
+def select_threshold(y, scores, target_precision=.55, target_recall=.45):
     """Consider complete tied-score groups. Prefer feasible highest recall;
     otherwise maximize the smaller normalized target achievement."""
     y, scores = _arrays(y, scores)
@@ -39,7 +39,7 @@ def select_threshold(y, scores, target_precision=.70, target_recall=.70):
             "flagged": int(ends[best]+1), "target_met": bool(feasible[best])}
 
 
-def evaluate(y, scores, threshold, target_precision=.70, target_recall=.70, ids=None):
+def evaluate(y, scores, threshold, target_precision=.55, target_recall=.45, ids=None):
     y, scores = _arrays(y, scores)
     flags = scores >= threshold
     tp = int(y[flags].sum())

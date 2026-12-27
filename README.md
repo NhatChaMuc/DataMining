@@ -116,4 +116,4 @@ Các kết quả tái lập được lưu trong `results/` và `data/processed/`
 
 ## 6. Pipeline nâng cấp (thực nghiệm)
 
-Xem [UPGRADE.md](UPGRADE.md) để chạy pipeline đa nguồn, ensemble và tối ưu ngưỡng Precision/Recall ≥ 70%. Pipeline gốc vẫn được giữ nguyên. Mục tiêu 70% chưa được xác nhận trên bộ dữ liệu thật.
+Xem [UPGRADE.md](UPGRADE.md) để chạy pipeline đa nguồn, ensemble và tối ưu ngưỡng theo mục tiêu tối thiểu Precision 55% / Recall 45%. Pipeline gốc vẫn được giữ nguyên. Mục tiêu này chưa được xác nhận trên bộ dữ liệu thật.

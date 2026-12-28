@@ -1,0 +1,10 @@
+model,reference,delta_tp,low_95,high_95,transfer_wins,folds
+pair_lot,mean_lot,72,32.0,114.0,4,5
+routed_lot,mean_lot,57,22.0,94.0,4,5
+pair_mean,mean_lot,46,14.0,79.0,5,5
+pair_expert,mean_lot,37,-4.0,81.0,5,5
+mean_within,extended,33,9.0,60.0,5,5
+mean_lot,mean_lot,0,0.0,0.0,0,5
+pair_ref,extended,28,-4.0,62.0,5,5
+extended,extended,0,0.0,0.0,0,5
+ref_expert,extended,-2,-33.0,28.0,2,5

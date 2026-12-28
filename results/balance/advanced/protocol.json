@@ -1,0 +1,27 @@
+{
+  "choice": {
+    "model": "paired180",
+    "threshold": 0.3107938766479492,
+    "seed": 2026,
+    "method": "min(precision,recall)",
+    "source": "OOF"
+  },
+  "methods": [
+    "IF",
+    "LOF",
+    "LGBM_100",
+    "RF_100",
+    "reconstruction",
+    "routeknn",
+    "routemahalanobis",
+    "normalmix",
+    "paired180",
+    "lineplus360",
+    "focal240",
+    "paired_reconstruction_25",
+    "paired_routeknn_25"
+  ],
+  "test_rows": 236750,
+  "scope": "reused_holdout",
+  "seed": 2026
+}

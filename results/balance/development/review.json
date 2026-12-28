@@ -1,0 +1,13 @@
+{
+  "model": "joint_s32",
+  "reference": "paired180",
+  "n_blocks": 581,
+  "block_ticks": 240,
+  "bootstrap_repeats": 5000,
+  "alerts_each": 5503,
+  "extra_tp_equal": 40,
+  "lost_tp_equal": 24,
+  "net_tp_equal": 16,
+  "cv_balance_positive_lower_bound": false,
+  "source": "OOF"
+}

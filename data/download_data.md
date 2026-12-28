@@ -1,17 +1,13 @@
-# Tải dữ liệu Bosch
+# Chuẩn bị dữ liệu Bosch
 
-1. Truy cập Kaggle Competition `Bosch Production Line Performance`.
-2. Chấp nhận điều khoản cuộc thi và tải `train_numeric.csv.zip`.
-3. Giải nén `train_numeric.csv` vào `data/raw/`.
-4. Nếu cần đặc trưng thời gian, tải thêm `train_date.csv.zip` và giải nén tương tự.
+Truy cập [Bosch Production Line Performance trên Kaggle](https://www.kaggle.com/competitions/bosch-production-line-performance/data) và chấp nhận điều khoản cuộc thi. Để huấn luyện đầy đủ, tải ba bảng có tiền tố `train_` và giải nén vào thư mục `data/raw/` của lần chạy.
 
-Không commit file `.csv`, `.zip` hoặc `.parquet` dung lượng lớn. Các file trong
-`data/raw/` và `data/processed/` đã được ignore bởi `.gitignore`.
+| Tệp sau khi giải nén | Nội dung |
+|---|---|
+| `train_numeric.csv` | Mã sản phẩm, số đo cảm biến và nhãn `Response` |
+| `train_date.csv` | Thời điểm đo tại từng trạm dùng để dựng lộ trình và thứ tự xử lý |
+| `train_categorical.csv` | Mã kiểm tra theo trạm, gồm các mã dùng cho nhánh S32 |
 
-Tệp được kỳ vọng:
+Giữ nguyên tên tệp và thứ tự dòng để các notebook đối chiếu `Id` giữa ba bảng. Tập Test nội bộ được tách từ dữ liệu có nhãn. Các tệp `test_*` của cuộc thi không tham gia quy trình này.
 
-```text
-data/raw/train_numeric.csv
-data/raw/train_date.csv      # tùy chọn
-```
-
+Thư mục `data/processed/` được tạo khi chạy notebook. Giữ dữ liệu gốc và dữ liệu trung gian trên máy. Xem [hướng dẫn chạy](../README.md#cài-đặt-và-chạy).

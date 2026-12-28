@@ -1,119 +1,102 @@
-# DM26-12: Phát hiện Sản phẩm Lỗi trên Dây chuyền Sản xuất
-*(Defect Detection in Production Lines: Unsupervised Anomaly Detection versus Supervised Classification)*
+# DM26-12 · Phát hiện sản phẩm lỗi trên dây chuyền Bosch
 
-## 1. Giới thiệu bài toán & Bối cảnh nghiệp vụ
+Dự án so sánh các phương pháp phát hiện bất thường và phân lớp có giám sát trên dữ liệu [Bosch Production Line Performance](https://www.kaggle.com/competitions/bosch-production-line-performance/data). Với tỷ lệ lỗi khoảng 0,58%, bài toán là phát hiện được nhiều lỗi trong giới hạn số sản phẩm mà bộ phận kiểm định có thể kiểm tra.
 
-Trong sản xuất công nghiệp hiện đại, tỷ lệ sản phẩm lỗi trên dây chuyền thường rất thấp (khoảng **0,58%**), nhưng chi phí khi một sản phẩm lỗi lọt ra thị trường là rất lớn. Trên thực tế, các nhà máy thường có rất nhiều dữ liệu đo lường của sản phẩm đạt chuẩn nhưng lại **thiếu nhãn lỗi đầy đủ** (hoặc xuất hiện các kiểu lỗi mới chưa từng ghi nhận).
+**`joint_s32` đạt Precision 24,28% và Recall 24,30% trên tập phát triển.** Mô hình phát hiện 1.337 trong 5.503 sản phẩm lỗi. Đây là kết quả dự đoán ngoài fold (OOF) trên 5 phần dữ liệu. `joint_s32` chưa được đánh giá trên Test.
 
-Dự án này giải quyết bài toán thực tiễn của kỹ sư chất lượng (QA/QC) thông qua việc đối chiếu hai hướng tiếp cận khai phá dữ liệu:
-1. **Phát hiện bất thường (Unsupervised/Semi-supervised Anomaly Detection):** Chỉ học từ đặc trưng của **sản phẩm đạt (Normal)** để nhận diện các điểm sai lệch.
-2. **Phân lớp có giám sát (Supervised Classification):** Học từ cả sản phẩm đạt và sản phẩm lỗi với các mức độ sẵn có nhãn khác nhau (10%, 25%, 50%, 100%).
+[Thông số mô hình](results/balance/development/selection.json) · [Bảng 20 cấu hình](results/balance/development/candidates.csv) · [Phân tích lỗi theo lộ trình](results/balance/development/route_errors.csv)
 
-* **Đầu vào:** Các chỉ số đo lường cảm biến ẩn danh và dấu vết lộ trình sản phẩm đi qua các trạm (`L{dây_chuyền}_S{trạm}_F{đặc_trưng}`).
-* **Đầu ra:** Điểm bất thường hoặc xác suất lỗi của từng sản phẩm; các trường hợp rủi ro cao và thống kê liên hệ giữa lộ trình trạm với tỷ lệ lỗi.
-* **Chỉ số đánh giá chính:**
-  * Đánh giá theo ngân sách kiểm tra chất lượng thực tế (chỉ kiểm tra được **0,5%**, **1%**, hoặc **2%** sản phẩm): `Precision@k` và `Recall@k`.
-  * Đánh giá tổng thể trên dữ liệu mất cân bằng cực mạnh: `PR-AUC` và `MCC` *(Không dùng Accuracy làm chỉ số chính do dự đoán toàn bộ "đạt" đã đạt 99,42%)*.
+## Chọn ngưỡng hay giới hạn số lượt kiểm tra?
 
----
+Khi cần cân bằng hai chỉ số, dự án chọn ngưỡng tối đa hóa **min(Precision, Recall)**. Nếu nhiều ngưỡng cho cùng điểm, ưu tiên F1 cao hơn rồi số cảnh báo ít hơn. Khi số lượt kiểm tra đã cố định, hệ thống xếp điểm từ cao xuống thấp và chọn đúng `k` sản phẩm đầu tiên.
 
-## 2. Phương pháp luận & Thuật toán sử dụng
+| Quy tắc áp dụng cho `joint_s32` trên 946.997 sản phẩm | Số kiểm tra | Bắt đúng | Báo nhầm | Bỏ sót | Precision | Recall |
+|---|---:|---:|---:|---:|---:|---:|
+| Ngưỡng cân bằng ≈ 0,28501 | 5.506 | 1.337 | 4.169 | 4.166 | **24,28%** | **24,30%** |
+| Top 0,5% | 4.734 | 1.288 | 3.446 | 4.215 | 27,21% | 23,41% |
+| Top 1% | 9.469 | 1.490 | 7.979 | 4.013 | 15,74% | 27,08% |
+| Top 2% | 18.939 | 1.683 | 17.256 | 3.820 | 8,89% | 30,58% |
 
-### 2.1. Kỹ thuật tạo đặc trưng (Feature Engineering)
-* **Khai thác mẫu giá trị thiếu (Routing Features):** Dữ liệu Bosch cực kỳ thưa do sản phẩm chỉ đi qua một số trạm nhất định. Thay vì chỉ điền khuyết mù quáng, hệ thống trích xuất ma trận nhị phân đánh dấu **lộ trình trạm** (`Station Path`) mà từng sản phẩm đi qua.
-* **Thống kê theo trạm & Giảm chiều:** Loại bỏ các cột thiếu > 95%, tính các đặc trưng thống kê theo từng trạm (`Station`), và áp dụng `PCA` để giảm chiều dữ liệu cho các thuật toán dựa trên khoảng cách.
+Chuyển từ ngưỡng cân bằng sang kiểm tra 1% sản phẩm giúp bắt thêm 153 lỗi và cần thêm 3.963 lượt kiểm tra. Hai lộ trình qua S33–34–35–37 và S33–34–36–37 chiếm 3.738 trong 4.166 lỗi bị bỏ sót ở ngưỡng cân bằng.
 
-### 2.2. Nhóm Phát hiện bất thường (Chỉ học trên dữ liệu sản phẩm Đạt)
-* **Isolation Forest:** Cô lập các sản phẩm sai lệch thông qua độ sâu trung bình trên tập các cây phân chia ngẫu nhiên. Hiệu quả cao với dữ liệu nhiều chiều.
-* **Local Outlier Factor (LOF - `novelty=True`):** Đo lường độ lệch mật độ cục bộ của một sản phẩm so với các láng giềng gần nhất trong không gian đã giảm chiều PCA.
+## Mô hình và cách đánh giá
 
-### 2.3. Nhóm Phân lớp có giám sát (Đối chiếu & Thí nghiệm lượng nhãn)
-* **Random Forest / LightGBM (với `class_weight` / `scale_pos_weight`):** Huấn luyện trên cùng tập đặc trưng với các kịch bản **10%, 25%, 50%, và 100% nhãn lỗi** nhằm xác định ngưỡng số lượng nhãn tối thiểu để mô hình có giám sát vượt qua được phát hiện bất thường.
+### Dữ liệu và kiểm soát rò rỉ
 
-*(Tùy chọn mở rộng: Mạng Autoencoder nhỏ huấn luyện trên CPU hoặc khai phá luật kết hợp giữa lộ trình trạm và trạng thái lỗi).*
+- Chia phân tầng theo `Response` với seed `2026`. Tập phát triển gồm 946.997 sản phẩm và 5.503 lỗi. Tập Test nội bộ gồm 236.750 sản phẩm và 1.376 lỗi. Cả hai được tách từ dữ liệu có nhãn của cuộc thi.
+- Chia tập phát triển thành 5 fold. Mỗi sản phẩm nhận điểm từ mô hình được huấn luyện trên 4 fold còn lại. Chỉ lấy mẫu lại trong phần huấn luyện và giữ tỷ lệ lớp thực khi đánh giá.
+- Dùng `Id` để ghép các bảng. Loại `Id`, `Response` và `fold` khỏi đầu vào dự đoán. Học bộ lọc cảm biến, chuẩn hóa và thống kê tham chiếu riêng trên phần huấn luyện của từng fold.
+- Đặc trưng lịch sử chỉ dùng nhãn huấn luyện của sản phẩm hoàn tất trước thời điểm dự đoán. Điều này giả định kết quả kiểm định có ngay khi sản phẩm hoàn tất. Nếu nhãn thực tế về trễ, cần tính lịch sử theo thời điểm nhận nhãn.
 
----
+### Các phương pháp
 
-## 3. Dataset sử dụng
+Isolation Forest, LOF và Autoencoder học từ sản phẩm đạt. Thí nghiệm với Random Forest và LightGBM sử dụng lần lượt 10%, 25%, 50% và 100% nhãn lỗi để đo [ảnh hưởng của lượng nhãn](results/target/label_ratio.csv).
 
-* **Tên dataset:** Bosch Production Line Performance
-* **Nguồn tải:** [Kaggle - Bosch Production Line Performance](https://www.kaggle.com/c/bosch-production-line-performance/data)
-* **Quy mô gốc:** ~1,18 triệu sản phẩm, 4 dây chuyền, 52 trạm, tỷ lệ lỗi ~0,58%.
-* **File sử dụng:** `train_numeric.csv` (bắt buộc), `train_date.csv` (tùy chọn).
-* **Lưu ý lưu trữ:** Không đưa các file dữ liệu gốc dung lượng lớn (`.csv`) lên Git. Vui lòng xem hướng dẫn tải trong thư mục `data/`.
+`joint_s32` kết hợp ba điểm dự đoán với trọng số 50% cho XGBoost dùng đặc trưng dây chuyền, 25% cho CatBoost dùng lịch sử theo nhánh và 25% cho XGBoost dùng mức lệch cảm biến trong 12 và 240 bước thời gian gần nhất. Nhánh chuyên biệt S24 điều chỉnh điểm cho sản phẩm đủ dữ liệu tại S24, qua S33 và không qua S32. Với sản phẩm qua S32 nhưng thiếu S33, mô hình kết hợp thêm điểm từ hai bộ phân lớp riêng của nhóm này.
 
----
+### Độ ổn định và giới hạn
 
-## 4. Cấu trúc thư mục dự án
+Khi chọn ngưỡng trên bốn phần OOF rồi áp dụng cho phần còn lại, `joint_s32` đạt **Precision 24,26% và Recall 24,22%**. Về điểm cân bằng, mô hình vượt đối chứng nội bộ `paired180` ở 4/5 fold. Chênh lệch điểm cân bằng là +0,25 điểm phần trăm. [Khoảng 95%](results/balance/development/paired_intervals.csv) từ 5.000 lần lấy mẫu lại theo 581 khối thời gian trải từ −0,19 đến +0,51 điểm phần trăm. Khoảng này chứa 0 nên chưa thể khẳng định mức tăng sẽ lặp lại trên lô độc lập.
+
+![Độ ổn định theo khối thời gian và số lỗi phát hiện theo từng lộ trình khi hai mô hình cùng kiểm tra 5.503 sản phẩm](results/balance/development/stability.png)
+
+**Phạm vi của notebook 09.** [Cấu hình Test đã khóa](results/balance/advanced/protocol.json) dùng `paired180`. [Kết quả Test theo ngưỡng](results/balance/advanced/test_thresholds.csv) và [bảng theo ngân sách](results/balance/advanced/test_budgets.csv) thuộc lần đánh giá này. Tập Test đã được sử dụng trong quá trình phát triển. Cần một lô sản xuất độc lập để xác nhận hiệu năng của `joint_s32` trong tương lai.
+
+## Cấu trúc dự án
 
 ```text
 DataMining/
-├── README.md                   # Hướng dẫn cài đặt, cấu trúc và quy trình tái lập kết quả
-├── requirements.txt            # Danh sách thư viện và phiên bản cố định
+├── README.md
+├── requirements.txt
 ├── data/
-│   ├── download_data.md        # Hướng dẫn tải dữ liệu
-│   ├── raw/                    # CSV nguồn (không commit)
-│   └── processed/              # Parquet đã chia tập, feature và prediction (không commit)
-├── notebooks/                  # Các notebook thực nghiệm theo từng giai đoạn
-│   ├── 01_eda_and_sampling.ipynb       # Đọc theo chunk, phân tích cấu trúc trạm, chia Test giữ tỷ lệ thật
-│   ├── 02_feature_engineering.ipynb    # Lọc cột thiếu >95%, tạo đặc trưng lộ trình (Routing) & thống kê trạm
-│   ├── 03_anomaly_detection.ipynb      # Huấn luyện Isolation Forest & LOF (chỉ trên dữ liệu Normal)
-│   ├── 04_supervised_and_ablation.ipynb# Huấn luyện LightGBM/RF & thí nghiệm 10%-100% nhãn lỗi
-│   └── 05_error_and_path_analysis.ipynb# Phân tích 20 ca bất thường điển hình & lộ trình nguy cơ cao
-├── src/                        # Mã nguồn sạch, tái sử dụng (Modular Pipeline)
-│   ├── data_loader.py          # Hàm đọc chunksize, ép kiểu float32 và lưu định dạng Parquet
-│   ├── features.py             # Lọc cột thưa, routing và thống kê theo trạm
-│   ├── models.py               # Đóng gói mô hình Anomaly Detection & Supervised Classifiers
-│   └── metrics.py              # Tính Precision@k, Recall@k (0.5%, 1%, 2%), PR-AUC, MCC
-├── results/                    # Lưu bảng kết quả (.csv) và biểu đồ (.png) phục vụ báo cáo
-└── reports/                    # Báo cáo đồ án (PDF), slide thuyết trình và phụ lục
+│   ├── download_data.md
+│   ├── raw/                    CSV nguồn trên máy
+│   └── processed/target/       Đặc trưng và dự đoán OOF trên máy
+├── notebooks/                  10 notebook từ 00 đến 09
+└── results/
+    ├── target/                 Đối chứng, thí nghiệm tỷ lệ nhãn và luật kết hợp
+    └── balance/                Thống kê lộ trình và sàng lọc cảm biến
+        ├── development/        Lựa chọn và kiểm tra joint_s32 trên OOF
+        └── advanced/           Cấu hình Test đã khóa và bảng đánh giá
 ```
 
----
+GitHub lưu notebook, biểu đồ, bảng tổng hợp và cấu hình đánh giá. Dữ liệu gốc, bảng có mã sản phẩm, tệp Parquet trung gian và trọng số mô hình được tạo hoặc lưu trên máy.
 
-## 5. Hướng dẫn cài đặt & Chạy thực nghiệm
+## Cài đặt và chạy
 
-### Yêu cầu phần cứng & Tối ưu bộ nhớ
-* **Cấu hình tối thiểu:** Laptop **8 GB RAM** (khuyến nghị 16 GB RAM), không bắt buộc GPU.
-* **Chiến lược xử lý dữ liệu:**
-  1. `train_numeric.csv` được đọc theo từng khối (`chunksize=100_000`); đặc trưng cảm biến được ép về `float32`.
-  2. Chia Test phân tầng 20%, giữ tỷ lệ lỗi gần tỷ lệ gốc (~0,58%).
-  3. Tập Train lấy toàn bộ sản phẩm lỗi còn lại và 10% sản phẩm đạt còn lại; các tập được lưu thành nhiều file Parquet để giới hạn bộ nhớ và tái sử dụng.
-  4. File CSV, Parquet và kết quả sinh ra đã được ignore bởi Git; không push dữ liệu hoặc artifact dung lượng lớn.
+Dùng Python 3.13. Các lệnh dưới đây dành cho PowerShell trên Windows.
 
-### Bước 1: Clone repository và cài đặt thư viện
-
-```bash
-git clone https://github.com/NhatChaMuc/DataMining
-cd DataMining
-pip install -r requirements.txt
+```powershell
+git clone https://github.com/NhatChaMuc/DataMining.git
+Set-Location DataMining
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m jupyterlab
 ```
 
-*Các thư viện được pin trong `requirements.txt`. Dự án đã được kiểm tra với Python 3.13; scikit-learn 1.7.2 và LightGBM 4.6.0 là các phiên bản tương thích.*
+**Xem kết quả có sẵn.** Mở [notebook 06](notebooks/06_tuning_and_ensemble.ipynb) và [notebook 08](notebooks/08_error_analysis.ipynb) để xem bảng OOF và phân tích lỗi đã lưu. Có thể chạy toàn bộ [notebook 09](notebooks/09_final_evaluation.ipynb) ngay sau khi cài đặt. Khi có [tệp kết quả đã khóa](results/balance/advanced/evaluation_locked.json), notebook kiểm tra cấu hình và hiển thị số liệu từ tệp này.
 
-### Bước 2: Tải dữ liệu
-1. Truy cập trang cuộc thi [Bosch Production Line Performance trên Kaggle](https://www.kaggle.com/c/bosch-production-line-performance/data) và chấp nhận điều khoản.
-2. Tải `train_numeric.csv.zip`, giải nén file bên trong thành `data/raw/train_numeric.csv`.
-3. `train_date.csv` hiện chưa được sử dụng trong pipeline notebook.
+**Huấn luyện từ đầu.** Để giữ riêng kết quả đã tải về, mở PowerShell tại thư mục gốc của bản clone. Dùng một thư mục chạy mới, chưa có dữ liệu trung gian hoặc kết quả.
 
-### Bước 3: Thứ tự chạy quy trình (Tái lập kết quả)
-Chạy lần lượt các notebook trong thư mục `notebooks/` từ thư mục gốc repository. Có thể mở JupyterLab bằng:
-
-```bash
-jupyter lab
+```powershell
+New-Item -ItemType Directory -Path ..\DataMining-run\data\raw
+Copy-Item -LiteralPath .\notebooks -Destination ..\DataMining-run -Recurse
+.\.venv\Scripts\python.exe -m jupyterlab --ServerApp.root_dir=..\DataMining-run
 ```
 
-Mọi bước chia dữ liệu và lấy mẫu dùng `random_state=42`.
+Tải và giải nén `train_numeric.csv`, `train_date.csv` và `train_categorical.csv` vào `DataMining-run/data/raw/` theo [hướng dẫn dữ liệu](data/download_data.md). Chạy lần lượt **01 → 09** trong thư mục mới. Mỗi notebook tự gọi 00. Sau 03, chạy lại 01 để xem thống kê lộ trình trên toàn bộ tập phát triển. Notebook 06 huấn luyện và chọn ứng viên OOF, notebook 08 kiểm tra độ ổn định, notebook 09 đánh giá theo cấu hình Test riêng.
 
-1. `01_eda_and_sampling.ipynb`: EDA theo chunk, báo cáo thiếu theo cột/trạm, trực quan hóa, chia Test phân tầng và lấy mẫu Train.
-2. `02_feature_engineering.ipynb`: Fit bộ lọc cột trên Train, tạo routing và thống kê trạm, lưu `train_features.parquet` và `test_features.parquet`.
-3. `03_anomaly_detection.ipynb`: Fit Isolation Forest và LOF chỉ trên Normal Train; dùng PCA cho các thí nghiệm tương ứng, đánh giá trên Test.
-4. `04_supervised_and_ablation.ipynb`: So sánh Random Forest/LightGBM theo 10%, 25%, 50%, 100% nhãn lỗi và ablation nhóm đặc trưng.
-5. `05_error_and_path_analysis.ipynb`: Xuất top-20 anomaly/supervised cases, xếp hạng trạm theo defect rate/lift và lưu biểu đồ phân tích.
+## Nội dung từng notebook
 
-Các kết quả tái lập được lưu trong `results/` và `data/processed/`. Notebook 05 dùng tỷ lệ lỗi theo trạm trên tập Test để phân tích liên hệ; đây là thống kê quan sát, không chứng minh quan hệ nhân quả.
-
-
-## 6. Pipeline nâng cấp (thực nghiệm)
-
-Xem [UPGRADE.md](UPGRADE.md) để chạy pipeline đa nguồn, ensemble và tối ưu ngưỡng theo mục tiêu tối thiểu Precision 55% / Recall 45%. Pipeline gốc vẫn được giữ nguyên. Mục tiêu này chưa được xác nhận trên bộ dữ liệu thật.
+| Notebook | Công việc |
+|---|---|
+| [00 · Cấu hình](notebooks/00_setup.ipynb) | Đường dẫn, chia tập, chỉ số và kiểm tra ranh giới thời gian |
+| [01 · Khám phá dữ liệu](notebooks/01_eda.ipynb) | Tỷ lệ thiếu, phân phối cảm biến và tỷ trọng lỗi theo lộ trình |
+| [02 · Tiền xử lý](notebooks/02_split_and_preprocessing.ipynb) | Đọc theo khối, che nhãn Test và lọc cảm biến thiếu trên 95% theo fold |
+| [03 · Tạo đặc trưng](notebooks/03_feature_engineering.ipynb) | Số đo, mã kiểm tra, lộ trình, thời gian và [đóng góp của từng nhóm](results/target/ablation.csv) |
+| [04 · Phát hiện bất thường](notebooks/04_anomaly_detection.ipynb) | Isolation Forest, LOF, Autoencoder, kNN và khoảng cách Mahalanobis |
+| [05 · Phân lớp](notebooks/05_supervised_and_label_ratio.ipynb) | Random Forest, LightGBM và mô hình chuyên biệt S24 |
+| [06 · Chọn mô hình](notebooks/06_tuning_and_ensemble.ipynb) | Kết hợp mô hình, chọn ngưỡng, [đối chiếu trọng số](results/balance/development/model_checks.csv) và [kiểm tra theo fold](results/balance/development/folds.csv) |
+| [07 · Luật kết hợp](notebooks/07_route_defect_rules.ipynb) | [Tần suất lộ trình](results/target/routes.csv) và [luật FP-Growth](results/target/rules.csv) |
+| [08 · Phân tích lỗi](notebooks/08_error_analysis.ipynb) | [20 ngoại lệ](results/balance/advanced/anomaly20_summary.csv), báo nhầm, bỏ sót và so sánh ghép cặp |
+| [09 · Đánh giá Test](notebooks/09_final_evaluation.ipynb) | Kiểm tra cấu hình, Precision@k, Recall@k, PR-AUC, Average Precision và MCC |

@@ -1,0 +1,26 @@
+{
+  "methods": [
+    "IF",
+    "LOF",
+    "LGBM_100",
+    "RF_100",
+    "reconstruction",
+    "routeknn",
+    "routemahalanobis",
+    "normalmix",
+    "paired180",
+    "lineplus360",
+    "focal240",
+    "paired_reconstruction_25",
+    "paired_routeknn_25"
+  ],
+  "rates": [
+    0.005,
+    0.01,
+    0.02
+  ],
+  "decision": "balance",
+  "score": "mean_of_fold_scores",
+  "resampling": "time_groups_240_ticks",
+  "threshold": 0.3107938766479492
+}

@@ -1,0 +1,16 @@
+fold,cohort,total,matched,controls
+0,missed,840,829,807
+0,detected,261,152,110
+0,control,12000,11939,11026
+1,missed,837,827,810
+1,detected,264,162,121
+1,control,12000,11919,11081
+2,missed,819,812,789
+2,detected,280,141,107
+2,control,12000,11929,11031
+3,missed,835,826,807
+3,detected,264,144,97
+3,control,12000,11919,11076
+4,missed,833,827,814
+4,detected,268,170,116
+4,control,12000,11919,11096

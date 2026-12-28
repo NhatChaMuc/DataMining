@@ -1,0 +1,14 @@
+{
+  "n_dev": 946997,
+  "defects": 5503,
+  "sensors": 968,
+  "empty_rows": 473,
+  "no_repeated_id": true,
+  "missing_patterns": 14987,
+  "numeric_duplicate_rows": 32040,
+  "numeric_mixed_groups": 661,
+  "numeric_mixed_defects": 664,
+  "numeric_time_duplicate_rows": 32040,
+  "numeric_time_mixed_groups": 661,
+  "numeric_time_mixed_defects": 664
+}

@@ -1,0 +1,4 @@
+checked_through,groups,rows,errors,mixed_groups,mixed_errors,across_folds,shared_rows
+numeric,15375,32040,1078,661,664,12441,26146
+date,15375,32040,1078,661,664,12441,26146
+categorical,15375,32040,1078,661,664,12441,26146

@@ -1,0 +1,16 @@
+model,reference,delta_tp,low_95,high_95,positive_blocks,negative_blocks
+base,tail_blend_density_s32,-202,-308.0,-116.0,19,63
+ref,base,212,151.0,274.0,148,67
+ref,tail_blend_density_s32,10,-110.0,115.0,129,96
+extended,base,319,243.0,405.0,169,53
+extended,tail_blend_density_s32,117,30.0,200.0,145,78
+lot,base,263,194.0,342.0,153,63
+lot,tail_blend_density_s32,61,-61.0,168.02499999999964,142,95
+mean_ref,base,298,222.0,381.0,160,51
+mean_ref,tail_blend_density_s32,96,7.0,183.02499999999964,139,81
+geom_ref,base,285,217.0,357.0,160,57
+geom_ref,tail_blend_density_s32,83,-18.0,184.02499999999964,144,83
+mean_lot,base,347,266.0,437.0,172,42
+mean_lot,tail_blend_density_s32,145,55.97500000000001,230.0,153,70
+geom_lot,base,315,248.0,387.0,165,47
+geom_lot,tail_blend_density_s32,113,8.0,209.02499999999964,149,70

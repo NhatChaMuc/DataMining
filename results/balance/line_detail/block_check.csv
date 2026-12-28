@@ -1,0 +1,13 @@
+split,model,tp_delta,low_95,high_95,won_blocks,lost_blocks
+stratified,core,-17,-29.0,-6.0,4,18
+stratified,process,-9,-19.0,1.0,6,15
+stratified,batch,-10,-21.0,1.0,8,18
+stratified,no24,-13,-24.02499999999999,-3.0,4,14
+stratified,dispatch,-14,-26.0,-4.0,5,16
+stratified,batch_half,-30,-49.0,-11.0,14,33
+grouped,core,-5,-14.0,3.0,4,6
+grouped,process,-4,-12.0,4.0,5,8
+grouped,batch,4,-5.0,14.0,9,7
+grouped,no24,-5,-14.0,3.0,4,6
+grouped,dispatch,-4,-14.0,6.0,6,6
+grouped,batch_half,10,-5.0249999999999915,26.02500000000009,19,14

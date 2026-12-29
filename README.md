@@ -2,7 +2,7 @@
 
 Dự án so sánh phát hiện bất thường và phân lớp có giám sát trên dữ liệu [Bosch Production Line Performance](https://www.kaggle.com/competitions/bosch-production-line-performance/data). Mục tiêu là tìm được nhiều sản phẩm lỗi nhất trong số lượt kiểm tra cho phép.
 
-**Khi chỉ kiểm tra 1% sản phẩm**, LightGBM `wide_10` phát hiện **636 trong 1.376 lỗi** sau 2.367 lượt kiểm tra. Precision@1% đạt **94,5%** và Recall@1% đạt **76,9%**.
+**Khi chỉ kiểm tra 1% sản phẩm**, LightGBM `wide_10` Precision@1% đạt **94,5%** và Recall@1% đạt **76,9%**.
 
 ## Kết quả của LightGBM
 

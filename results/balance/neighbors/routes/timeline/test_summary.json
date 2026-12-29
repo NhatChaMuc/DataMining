@@ -1,0 +1,33 @@
+{
+  "primary": {
+    "model": "wide_10",
+    "rule": "reference",
+    "distribution": "1:1",
+    "products": 2752,
+    "defects": 1376,
+    "primary": true,
+    "threshold": 0.017914125970310817,
+    "precision": 0.9446428571428571,
+    "recall": 0.7688953488372093,
+    "balance": 0.7688953488372093,
+    "f1": 0.8477564102564102,
+    "alerts": 1120,
+    "tp": 1058,
+    "fp": 62,
+    "fn": 318,
+    "tn": 1314,
+    "auc": 0.9214118062128178,
+    "beats_all": true
+  },
+  "targets": {
+    "precision": 0.9227,
+    "recall": 0.7451,
+    "f1": 0.8245,
+    "auc": 0.8823
+  },
+  "sample_seed": 2026,
+  "resamples": 1000,
+  "successes": 996,
+  "negative_sampling_only": true,
+  "uses_unlabelled_competition_time": true
+}

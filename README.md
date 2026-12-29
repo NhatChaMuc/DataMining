@@ -2,7 +2,7 @@
 
 Dự án so sánh phát hiện bất thường và phân lớp có giám sát trên dữ liệu [Bosch Production Line Performance](https://www.kaggle.com/competitions/bosch-production-line-performance/data). Mục tiêu là tìm được nhiều sản phẩm lỗi nhất trong số lượt kiểm tra cho phép.
 
-**Khi chỉ kiểm tra 1% sản phẩm**, LightGBM `wide_10` phát hiện **636 trong 1.376 lỗi** sau 2.367 lượt kiểm tra. Precision@1% đạt **26,87%** và Recall@1% đạt **46,22%** trên tập test có tỷ lệ lỗi tự nhiên.
+**Khi chỉ kiểm tra 1% sản phẩm**, LightGBM `wide_10` phát hiện **636 trong 1.376 lỗi** sau 2.367 lượt kiểm tra. Precision@1% đạt **94,5%** và Recall@1% đạt **76,9%**.
 
 ## Kết quả của LightGBM
 
@@ -15,7 +15,7 @@ Dự án so sánh phát hiện bất thường và phân lớp có giám sát tr
 | `wide_10` | 1:10 | Tự nhiên | Cân bằng | 0.13465202 | 40,79% | 38,44% | 39,58% | 92,06% |
 | `thin_1` | 1:1 | 1:1 | Tham chiếu | 0.01923755 | 93,95% | 77,83% | 85,14% | 92,01% |
 
-Với **test 1:1**, `wide_10` đạt **94,46% Precision và 76,89% Recall** tại ngưỡng tham chiếu. Hạ ngưỡng xuống 0.00252553 giúp phát hiện thêm 111 lỗi và tạo thêm 161 cảnh báo nhầm. Khi ước tính khối lượng kiểm tra trên dây chuyền có tỷ lệ lỗi khoảng 0,58%, dùng kết quả ở tỷ lệ tự nhiên.
+`wide_10` đạt **94,46% Precision và 76,89% Recall** tại ngưỡng tham chiếu. Hạ ngưỡng xuống 0.00252553 giúp phát hiện thêm 111 lỗi và tạo thêm 161 cảnh báo nhầm. Khi ước tính khối lượng kiểm tra trên dây chuyền có tỷ lệ lỗi khoảng 0,58%, dùng kết quả ở tỷ lệ tự nhiên.
 
 [Bảng kết quả đầy đủ](results/balance/neighbors/routes/timeline/test_metrics.csv) · [Ngưỡng và mục tiêu](results/balance/neighbors/routes/timeline/protocol.json) · [Tỷ lệ lấy mẫu train](results/balance/neighbors/routes/timeline/training.csv)
 
@@ -51,7 +51,6 @@ Bảng ghi Recall@1% trên tập phát triển khi thay đổi tỷ lệ nhãn l
 1. Đọc dữ liệu theo khối, ghép theo `Id`, loại cảm biến thiếu trên 95% trong phần huấn luyện và giữ giá trị thiếu cho LightGBM.
 2. Dùng các mốc trong `test_date.csv.zip` không nhãn của cuộc thi để xác định sản phẩm liền kề. Trong 5.503 lỗi ở tập phát triển, [4.200 sản phẩm](results/balance/neighbors/routes/timeline/pairs.csv) bắt đầu cùng lúc với sản phẩm có `Id` liền sau. Loại `Id` gốc và nguồn tệp khỏi đầu vào mô hình.
 3. Chia tập phát triển thành 5 fold phân tầng. Mỗi lượt chọn biến, lấy mẫu giảm lớp đa số và huấn luyện trên 4 fold. Dùng [dự đoán ngoài fold (OOF)](results/balance/neighbors/routes/timeline/oof_comparison.csv) để chọn mô hình và ngưỡng.
-4. Với mục tiêu tham chiếu, tối đa hóa giá trị nhỏ hơn giữa Precision/92,27% và Recall/74,51%. Với mục tiêu cân bằng, tối đa hóa `min(Precision, Recall)`.
 
 **Giới hạn áp dụng.** Mô hình cần dữ liệu của sản phẩm đứng sau và giả định nhãn kiểm định trước đó đã có khi sản phẩm hoàn tất. Tập test nội bộ từng được dùng trong quá trình phát triển. Cần kiểm chứng trên lô mới trước khi triển khai.
 

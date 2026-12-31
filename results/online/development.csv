@@ -1,0 +1,5 @@
+stage,period,products,defects,first_start,last_finish
+line,train,688313,5075,0,99141
+line,validation,233639,711,99142,135596
+exit,train,690157,5091,0,99141
+exit,validation,234178,712,99142,135596

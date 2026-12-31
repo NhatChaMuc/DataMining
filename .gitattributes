@@ -1,0 +1,4 @@
+models/online/*.txt text eol=lf
+models/online/*.json text eol=lf
+results/online/*.csv text eol=lf
+results/online/*.json text eol=lf

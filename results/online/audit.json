@@ -1,0 +1,10 @@
+{
+  "rows": 1183747,
+  "advance_predictions": 1179724,
+  "no_line_trigger": 4023,
+  "no_timestamp": 582,
+  "purged_boundary_crossings": 22196,
+  "later_events_removed_identical_features": true,
+  "strict_history_checks": 3,
+  "time_disjoint": true
+}

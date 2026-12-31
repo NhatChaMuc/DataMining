@@ -1,87 +1,72 @@
 # DM26-12 · Phát hiện sản phẩm lỗi trên dây chuyền Bosch
 
-Dự án so sánh phát hiện bất thường và phân lớp có giám sát trên dữ liệu [Bosch Production Line Performance](https://www.kaggle.com/competitions/bosch-production-line-performance/data). Mục tiêu là tìm được nhiều sản phẩm lỗi nhất trong số lượt kiểm tra cho phép.
+Mô hình LightGBM phát cảnh báo khi sản phẩm đi qua **S30 hoặc S41**. Trên tập test theo thời gian, mô hình phát hiện 775 trong 959 lỗi có thể chấm điểm nhưng cũng báo nhầm 186.039 sản phẩm đạt. **Chưa nên dùng mô hình này để tự động loại sản phẩm.**
 
-**Khi chỉ kiểm tra 1% sản phẩm**, LightGBM `wide_10` Precision@1% đạt **94,5%** và Recall@1% đạt **76,9%**.
+[Xem notebook chạy trên băng chuyền](notebooks/10_online.ipynb) · [Trọng số và ngưỡng](models/online/protocol.json) · [Kết quả chi tiết](results/online/test_metrics.csv)
 
-## Kết quả của LightGBM
+## Kết quả theo thứ tự kiểm tra
 
-`wide_10` dùng 200 biến và lấy mẫu train theo tỷ lệ **1 sản phẩm lỗi trên 10 sản phẩm đạt**. `thin_1` dùng 30 biến và được huấn luyện theo tỷ lệ 1:1. Các tỷ lệ trong bảng được viết theo thứ tự sản phẩm lỗi / sản phẩm đạt.
+### 1. Test 1:1
 
-| Mô hình | Train | Mục tiêu | Ngưỡng | Precision | Recall | F1 | ROC-AUC |
-|---|---|---|---:|---:|---:|---:|---:|
-| `wide_10` | 1:10 | Tham chiếu | 0.01791413 | 94,46% | 76,89% | 84,78% | 92,14% |
-| `wide_10` | 1:10 | Cân bằng | 0.00252553 | 83,98% | 84,96% | 84,47% | 92,14% |
-| `wide_10` | 1:10 | Cân bằng | 0.13465202 | 40,79% | 38,44% | 39,58% | 92,06% |
-| `thin_1` | 1:1 | Tham chiếu | 0.01923755 | 93,95% | 77,83% | 85,14% | 92,01% |
+Giữ tất cả sản phẩm lỗi đủ điều kiện ở từng mốc và rút ngẫu nhiên cùng số sản phẩm đạt, không hoàn lại, với seed 2026.
 
-`wide_10` đạt **94,46% Precision và 76,89% Recall** tại ngưỡng tham chiếu. Hạ ngưỡng xuống 0.00252553 giúp phát hiện thêm 111 lỗi và tạo thêm 161 cảnh báo nhầm. Khi ước tính khối lượng kiểm tra trên dây chuyền có tỷ lệ lỗi khoảng 0,58%, dùng kết quả ở tỷ lệ tự nhiên.
-
-[Bảng kết quả đầy đủ](results/balance/neighbors/routes/timeline/test_metrics.csv) · [Ngưỡng và mục tiêu](results/balance/neighbors/routes/timeline/protocol.json) · [Tỷ lệ lấy mẫu train](results/balance/neighbors/routes/timeline/training.csv)
-
-## So sánh theo số lượt kiểm tra
-
-Ba cột Top 0,5%, 1% và 2% ghi **Precision@k / Recall@k** khi kiểm tra các sản phẩm có điểm rủi ro cao nhất trên cùng tập test tự nhiên. PR-AUC đo trên toàn bộ thứ hạng. MCC được tính tại mức kiểm tra 1%.
-
-| Phương pháp | Top 0,5% | Top 1% | Top 2% | PR-AUC | MCC@1% |
+| Thời điểm dự đoán | Số mẫu | Precision | Recall | F1 | ROC-AUC |
 |---|---:|---:|---:|---:|---:|
-| Isolation Forest | 0,85% / 0,73% | 0,80% / 1,38% | 0,84% / 2,91% | 0,0063 | 0,0029 |
-| Local Outlier Factor | 0,59% / 0,51% | 0,72% / 1,24% | 0,82% / 2,83% | 0,0080 | 0,0018 |
-| Random Forest | 18,51% / 15,92% | 11,36% / 19,55% | 6,55% / 22,53% | 0,0652 | 0,1426 |
-| LightGBM cơ sở | 17,50% / 15,04% | 9,97% / 17,15% | 5,85% / 20,13% | 0,0621 | 0,1241 |
-| LightGBM `wide_10` | 43,36% / 37,28% | 26,87% / 46,22% | 17,25% / 59,38% | 0,3819 | 0,3475 |
+| Giữa chuyền · S30/S41 | 1.918 | 49,87% | 80,81% | 61,68% | 0,4764 |
+| Cuối chuyền · sau tín hiệu hoàn tất | 1.928 | 64,99% | 46,78% | 54,40% | 0,6515 |
 
-Isolation Forest và LOF chỉ học từ sản phẩm đạt. Các mô hình phân lớp dùng nhãn lỗi. Riêng `wide_10` có thêm thông tin thời gian của cả lô, nên chênh lệch còn phản ánh sự khác biệt về dữ liệu đầu vào.
+### 2. Test gốc theo tỷ lệ lỗi tự nhiên
 
-[Đối chiếu 15 kết quả theo mức kiểm tra](results/balance/neighbors/routes/timeline/inspection_budgets.csv) · [20 trường hợp bất thường](results/balance/advanced/anomaly20_summary.csv) · [Tỷ lệ lỗi theo lộ trình](results/target/routes.csv)
+Giữ nguyên trọng số và ngưỡng của từng mô hình. Đánh giá tất cả sản phẩm có thể chấm điểm trong giai đoạn test. Các sản phẩm có mặt ở cả hai lượt nhận [cùng điểm dự đoán](results/online/evaluation.json).
 
-## Ảnh hưởng của số nhãn lỗi
+| Thời điểm dự đoán | Số mẫu | Precision | Recall | F1 | ROC-AUC |
+|---|---:|---:|---:|---:|---:|
+| Giữa chuyền · S30/S41 | 235.606 | 0,41% | 80,81% | 0,83% | 0,4983 |
+| Cuối chuyền · sau tín hiệu hoàn tất | 236.634 | 0,77% | 46,78% | 1,52% | 0,6491 |
 
-Bảng ghi Recall@1% trên tập phát triển khi thay đổi tỷ lệ nhãn lỗi dùng để huấn luyện hai mô hình cơ sở.
+Ở S30/S41, mô hình cảnh báo **79,29%** sản phẩm được chấm. Precision gần bằng tỷ lệ lỗi nền 0,407%. Trong 236.634 sản phẩm của giai đoạn test, [1.028 sản phẩm thiếu mốc S30/S41](results/online/coverage.csv), gồm 5 lỗi. Nếu tính cả 5 lỗi này là bỏ sót, Recall toàn chuyền đạt 775/964 = **80,39%**.
 
-| Mô hình | 10% nhãn lỗi | 25% | 50% | 100% |
-|---|---:|---:|---:|---:|
-| Random Forest | 12,92% | 16,50% | 17,81% | 18,92% |
-| LightGBM cơ sở | 16,15% | 16,72% | 17,30% | 17,72% |
+Hai bảng trên dùng ngưỡng chính `primary` đã chọn từ validation. Ngưỡng thứ hai `natural` cũng được khóa trước khi chấm test, tối ưu theo tỷ lệ lỗi tự nhiên trên validation. Ở ngưỡng thứ hai, mô hình cuối chuyền phát hiện 75 lỗi và báo nhầm 747 lần trên test gốc, đạt Precision 9,12% và Recall 7,78%.
 
-[Chi tiết thí nghiệm nhãn](results/target/label_ratio.csv) · [Luật kết hợp theo lộ trình](results/target/rules.csv)
+### Nếu chỉ kiểm tra một phần sản phẩm
 
-## Dữ liệu và huấn luyện
+Các cặp số là **Precision@k / Recall@k** khi xếp hạng toàn bộ điểm trên test gốc. Đây là mô phỏng ngân sách kiểm tra theo lô. Cảnh báo tại trạm sử dụng ngưỡng cố định và không cần biết thứ hạng của sản phẩm trong tương lai.
 
-1. Đọc dữ liệu theo khối, ghép theo `Id`, loại cảm biến thiếu trên 95% trong phần huấn luyện và giữ giá trị thiếu cho LightGBM.
-2. Dùng các mốc trong `test_date.csv.zip` không nhãn của cuộc thi để xác định sản phẩm liền kề. Trong 5.503 lỗi ở tập phát triển, [4.200 sản phẩm](results/balance/neighbors/routes/timeline/pairs.csv) bắt đầu cùng lúc với sản phẩm có `Id` liền sau. Loại `Id` gốc và nguồn tệp khỏi đầu vào mô hình.
-3. Chia tập phát triển thành 5 fold phân tầng. Mỗi lượt chọn biến, lấy mẫu giảm lớp đa số và huấn luyện trên 4 fold. Dùng [dự đoán ngoài fold (OOF)](results/balance/neighbors/routes/timeline/oof_comparison.csv) để chọn mô hình và ngưỡng.
+| Mốc | Top 0,5% | Top 1% | Top 2% |
+|---|---:|---:|---:|
+| Giữa chuyền | 0,76% / 0,94% | 0,51% / 1,25% | 0,47% / 2,29% |
+| Cuối chuyền | 8,88% / 10,89% | 4,78% / 11,72% | 2,62% / 12,86% |
 
-**Giới hạn áp dụng.** Mô hình cần dữ liệu của sản phẩm đứng sau và giả định nhãn kiểm định trước đó đã có khi sản phẩm hoàn tất. Tập test nội bộ từng được dùng trong quá trình phát triển. Cần kiểm chứng trên lô mới trước khi triển khai.
+[Chi tiết ngân sách](results/online/budgets.csv) · [Lượt chấm 1:1](results/online/balanced_first.csv) · [So sánh trên validation](results/online/validation.csv)
 
-Các thí nghiệm bổ sung nằm trong [tiền xử lý](results/balance/preprocessing/ablation.csv), [mô hình theo trạm](results/balance/neighbors/routes/scores.csv) và [undersampling](results/balance/neighbors/routes/undersample/scores.csv).
+## Thông tin có sẵn khi dự đoán
 
-## Cài đặt và chạy
+- **Giữa chuyền** (`line`). Chốt sau khi nhận các phép đo cùng mốc thời gian đầu tiên tại S30 hoặc S41. Chỉ dùng thời điểm đến và số đo của chính sản phẩm đã ghi nhận tại các trạm cho phép. Bỏ số đo S24 và S25 vì mỗi trạm có thể có nhiều mốc ghi mà chưa xác định được số đo thuộc mốc nào. Nếu không có tín hiệu S30/S41, mô hình không phát dự đoán.
+- **Cuối chuyền** (`exit`). Giả định có tín hiệu kết thúc riêng cho từng sản phẩm trước khi công bố nhãn QA. Ngoài số đo của sản phẩm, mô hình này dùng thống kê các sản phẩm đã hoàn tất ở những mốc sớm hơn. Các cửa sổ đều kết thúc trước mốc hiện tại, không dùng nhãn lỗi.
+- Cả hai mô hình không dùng `Id` làm đặc trưng, không ghép sản phẩm liền trước hoặc sau theo mã và không đọc các tệp `test_*` của cuộc thi. `Id` chỉ dùng để kiểm tra sự khớp dòng. “Test gốc” là phần giữ lại từ dữ liệu Bosch có nhãn.
 
-Dùng Python 3.13. Các lệnh dưới đây dành cho PowerShell trên Windows.
+[Kiểm tra thời gian](results/online/audit.json) trên 1.179.724 sản phẩm có mốc S30/S41 cho thấy khi xóa mọi lần đo về sau, toàn bộ đặc trưng được chọn cho dự đoán giữa chuyền vẫn giữ nguyên. Dữ liệu Bosch không cho biết độ trễ truyền tin thực tế. Trước khi triển khai cần đối chiếu thời điểm nhận tín hiệu với nhật ký vận hành và kiểm chứng trên một lô mới.
+
+## Chia dữ liệu và chọn mô hình
+
+1. Chia theo thời điểm bắt đầu ở phân vị 60% và 80%. Đơn vị thời gian trong mã bằng 0,01 đơn vị Bosch. Train kết thúc trước 99.142, validation bắt đầu từ 99.142 và kết thúc trước 135.656, test bắt đầu từ 135.656. Trong 1.183.747 sản phẩm, loại 582 dòng không có thời gian và 22.196 dòng đi qua ranh giới giữa hai giai đoạn. Các sản phẩm bắt đầu cùng lúc không bị phân tán giữa các tập.
+2. Xếp hạng biến bằng LightGBM trên train, giữ tối đa 125 biến. Huấn luyện bốn mô hình với tỷ lệ lấy mẫu lỗi/đạt lần lượt 1:10, 1:10, 1:30 và 1:30. Hiệu chỉnh điểm theo xác suất lấy mẫu trước khi lấy trung bình.
+3. So sánh các tổ hợp từ một đến bốn mô hình trên validation. Chọn ngưỡng chính tối đa hóa `min(Precision, Recall)` sau khi cho hai lớp tổng trọng số bằng nhau. Chỉ dùng thêm thống kê sản lượng nếu chỉ số này tăng ít nhất 1 điểm phần trăm. Chốt mô hình và cả hai ngưỡng trước khi đánh giá test.
+4. Kiểm tra dữ liệu tương lai, chấm 1:1 rồi chấm tỷ lệ tự nhiên. Tập test theo thời gian được tách từ bộ dữ liệu đã dùng trong các lần nghiên cứu, chưa phải một lô độc lập mới thu thập.
+
+[Phân chia train và validation](results/online/development.csv) · [Tạo đặc trưng](online/features.py) · [Huấn luyện](online/train.py) · [Kiểm tra rò rỉ](online/audit.py) · [Chấm điểm](online/evaluate.py)
+
+## Chạy lại
+
+Dùng Python 3.13 và [hai tệp ZIP gốc](data/download_data.md). Từ thư mục gốc dự án, chạy các lệnh PowerShell sau. Thay đường dẫn ở dòng cuối bằng thư mục chứa dữ liệu.
 
 ```powershell
-git clone https://github.com/NhatChaMuc/DataMining.git
-Set-Location DataMining
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m jupyterlab
+.\.venv\Scripts\python.exe -m pip install -r requirements-online.txt
+.\.venv\Scripts\python.exe -m unittest online.test_online
+.\.venv\Scripts\python.exe -m online.run --raw "D:\Bosch\data\raw"
 ```
 
-**Xem kết quả có sẵn.** Mở [notebook 08](notebooks/08_error_analysis.ipynb) để xem cách chọn ngưỡng và [notebook 09](notebooks/09_final_evaluation.ipynb) để xem kết quả chấm điểm.
+Lệnh cuối tạo lại trọng số trong `models/online/` và các bảng trong `results/online/`. Nếu chỉ cần xem kết quả, mở [notebook 10](notebooks/10_online.ipynb) trực tiếp trên GitHub.
 
-**Huấn luyện từ đầu.** Để giữ riêng kết quả đã tải về, mở PowerShell tại thư mục gốc của bản clone. Dùng một thư mục chạy mới, chưa có dữ liệu trung gian hoặc kết quả.
-
-```powershell
-New-Item -ItemType Directory -Path ..\DataMining-run\data\raw
-Copy-Item -LiteralPath .\notebooks -Destination ..\DataMining-run -Recurse
-.\.venv\Scripts\python.exe -m jupyterlab --ServerApp.root_dir=..\DataMining-run
-```
-
-Tải và giải nén `train_numeric.csv`, `train_date.csv` và `train_categorical.csv` vào `DataMining-run/data/raw/` theo [hướng dẫn dữ liệu](data/download_data.md). Đặt `test_date.csv.zip` nguyên dạng trong cùng thư mục. Mỗi notebook tự gọi [00](notebooks/00_setup.ipynb) để thiết lập môi trường.
-
-1. Chạy **01 → 06** lần lượt để [khám phá dữ liệu](notebooks/01_eda.ipynb), [tiền xử lý](notebooks/02_split_and_preprocessing.ipynb), [tạo đặc trưng](notebooks/03_feature_engineering.ipynb), [phát hiện bất thường](notebooks/04_anomaly_detection.ipynb), [phân lớp](notebooks/05_supervised_and_label_ratio.ipynb) và [huấn luyện mô hình theo lô](notebooks/06_tuning_and_ensemble.ipynb).
-2. Chạy lại **01** sau **06** để vẽ đầy đủ các biểu đồ dùng đặc trưng đã tạo. Chạy [07](notebooks/07_route_defect_rules.ipynb) để khai thác luật kết hợp và **08** để phân tích lỗi, chọn mô hình và lưu ngưỡng OOF.
-3. Chạy **09** để đánh giá theo cấu hình từ bước 08. Kết quả chính nằm ở phần cuối của notebook.
-
-Dữ liệu gốc, điểm dự đoán từng sản phẩm và trọng số mô hình được lưu trên máy. Thư mục `results/` chứa các bảng tổng hợp và [kết quả chính](results/balance/neighbors/routes/timeline/test_summary.json).
+Các notebook 00–09 và kết quả ngoài `results/online/` thuộc hướng nghiên cứu theo lô. Chúng không tham gia huấn luyện hay chấm điểm hai mô hình trên băng chuyền.

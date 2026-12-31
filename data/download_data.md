@@ -1,22 +1,16 @@
-# Dữ liệu Bosch cho mô hình trên băng chuyền
+# Dữ liệu đầu vào Bosch
 
-Từ [Bosch Production Line Performance](https://www.kaggle.com/competitions/bosch-production-line-performance/data), tải hai tệp sau vào cùng thư mục. Giữ nguyên định dạng ZIP và tên tệp CSV bên trong.
+Tải dữ liệu từ [Bosch Production Line Performance](https://www.kaggle.com/competitions/bosch-production-line-performance/data) sau khi chấp nhận điều khoản cuộc thi. Đặt các tệp ZIP nguyên dạng trong một thư mục. Tên CSV bên trong phải tương ứng với tên tệp ZIP.
 
-| Tệp ZIP | Tệp bên trong | Công dụng |
-|---|---|---|
-| `train_date.csv.zip` | `train_date.csv` | Thời điểm ghi nhận tại các trạm |
-| `train_numeric.csv.zip` | `train_numeric.csv` | Số đo cảm biến và nhãn lỗi `Response` |
+| Tệp | Cách sử dụng |
+|---|---|
+| `train_numeric.csv.zip` | Số đo cảm biến và nhãn. Nhãn được tách riêng trước khi tạo đầu vào. |
+| `train_date.csv.zip` | Thời điểm qua trạm của các sản phẩm có nhãn. |
+| `test_date.csv.zip` | Mốc bắt đầu không nhãn của các sản phẩm còn lại trong nhật ký chung. |
+| `train_categorical.csv.zip` | Chỉ cần khi dùng `--study-all` để đối chứng mã trạm. |
 
-Mặc định lệnh `python -m online.run` tìm hai tệp ở `data/raw/`. Nếu đã có dữ liệu ở nơi khác, chạy từ thư mục gốc dự án và truyền đường dẫn bằng `--raw`.
+Từ thư mục gốc, chạy `python -m online.release --raw "D:\Bosch\data\raw"` hoặc đặt các ZIP ở `data/raw/`. Chương trình đọc theo khối và tự dọn thư mục tạm khi kết thúc. Không đưa dữ liệu gốc và dự đoán từng sản phẩm lên GitHub.
 
-```powershell
-python -m online.run --raw "D:\Bosch\data\raw"
-```
+Tập test nội bộ là phần cuối theo thời gian của dữ liệu có nhãn. Tệp `test_date.csv.zip` không chứa nhãn và không được chấm điểm. Khi sử dụng ngoài thực tế, cần có nhật ký đầu vào với mã được cấp ngay lúc từng sản phẩm bắt đầu.
 
-Chương trình đọc hai bảng theo từng khối, kiểm tra thứ tự và tính duy nhất của `Id`. Nhãn được lưu riêng với số đo. Dữ liệu tạm được tạo trong `data/processed/` và tự dọn khi chạy xong bằng lệnh trên. Dữ liệu gốc không được đưa lên Git.
-
-## Các notebook nghiên cứu theo lô
-
-Các notebook 00–09 chạy độc lập với quy trình trên. Nếu cần tái lập riêng những thí nghiệm đó, giải nén thêm `train_numeric.csv`, `train_date.csv` và `train_categorical.csv` vào `data/raw/`. Nhánh thời gian theo lô của notebook 06 cần cả `test_date.csv.zip`. Đặc trưng theo lô có thể dùng thông tin quan sát sau thời điểm cần cảnh báo nên không dùng cho dự đoán trực tuyến.
-
-[Xem cách đánh giá mô hình trên băng chuyền](../README.md)
+[Quy trình và kết quả](../README.md)

@@ -1,72 +1,52 @@
 # DM26-12 · Phát hiện sản phẩm lỗi trên dây chuyền Bosch
 
-Mô hình LightGBM phát cảnh báo khi sản phẩm đi qua **S30 hoặc S41**. Trên tập test theo thời gian, mô hình phát hiện 775 trong 959 lỗi có thể chấm điểm nhưng cũng báo nhầm 186.039 sản phẩm đạt. **Chưa nên dùng mô hình này để tự động loại sản phẩm.**
+**Một sản phẩm, một quyết định.** LightGBM `live_start` chấm một lần khi sản phẩm kết thúc chu kỳ, trước khi biết kết quả kiểm định. Mô hình dùng số đo tích lũy trên chuyền và nhật ký thời gian đã có tại thời điểm chấm.
 
-[Xem notebook chạy trên băng chuyền](notebooks/10_online.ipynb) · [Trọng số và ngưỡng](models/online/protocol.json) · [Kết quả chi tiết](results/online/test_metrics.csv)
+## Kết quả chính trên test 1:1
 
-## Kết quả theo thứ tự kiểm tra
+| Mô hình | Precision | Recall | F1 | ROC-AUC |
+|---|---:|---:|---:|---:|
+| LightGBM `live_start` | **73,98%** | **82,57%** | 78,04% | 85,92% |
 
-### 1. Test 1:1
+Mô hình phát hiện **796 trong 964 lỗi**, bỏ sót 168 lỗi và báo nhầm 280 trong 964 sản phẩm đạt. Kết quả đạt đồng thời mục tiêu 70% < Precision < 80% và Recall ≥ 70% ở cùng ngưỡng.
 
-Giữ tất cả sản phẩm lỗi đủ điều kiện ở từng mốc và rút ngẫu nhiên cùng số sản phẩm đạt, không hoàn lại, với seed 2026.
+**Điều kiện áp dụng.** Mã sản phẩm phải có ngay lúc vào chuyền và nhật ký phải được ghi đúng lúc. Nếu mã được cấp sau kiểm định hoặc thời gian được ghi hồi tố, đặc trưng ghép cặp có thể làm lộ thông tin tương lai. Dữ liệu Bosch không có thời điểm máy chủ thật sự nhận sự kiện. Cần xác minh giả định này trên dây chuyền trước khi triển khai.
 
-| Thời điểm dự đoán | Số mẫu | Precision | Recall | F1 | ROC-AUC |
-|---|---:|---:|---:|---:|---:|
-| Giữa chuyền · S30/S41 | 1.918 | 49,87% | 80,81% | 61,68% | 0,4764 |
-| Cuối chuyền · sau tín hiệu hoàn tất | 1.928 | 64,99% | 46,78% | 54,40% | 0,6515 |
+[Notebook kết quả](notebooks/11_decision.ipynb) · [Trọng số](models/online/live_start.txt) · [Ngưỡng đã khóa](models/online/decision.json) · [Bảng chỉ số](results/online/decision/metrics.csv)
 
-### 2. Test gốc theo tỷ lệ lỗi tự nhiên
+## Cách đánh giá
 
-Giữ nguyên trọng số và ngưỡng của từng mô hình. Đánh giá tất cả sản phẩm có thể chấm điểm trong giai đoạn test. Các sản phẩm có mặt ở cả hai lượt nhận [cùng điểm dự đoán](results/online/evaluation.json).
+- Chia theo thời điểm bắt đầu sản xuất, dùng phân vị 60% và 80% làm ranh giới. Loại 582 dòng thiếu thời gian và 22.196 sản phẩm cắt qua ranh giới. Train có 690.157 sản phẩm, validation có 234.178 và test có 236.634.
+- Huấn luyện LightGBM trên train với tỷ lệ 1 lỗi / 12 sản phẩm đạt. Chọn ngưỡng trên toàn bộ validation và từng phần ba theo thời gian, cho hai lớp tổng trọng số bằng nhau. Trong các ngưỡng thỏa cả hai điều kiện, lấy ngưỡng có Recall chung cao nhất. [Precision trên validation đạt 74,77% và Recall đạt 83,99%](results/online/decision/validation.csv).
+- Dùng thứ hạng so với điểm của 10 khối thời gian đã khép lại, mỗi khối 240 bước. Phát cảnh báo khi thứ hạng từ **0,728255** trở lên. Đây là phân vị lịch sử. Mã chạy dùng ngưỡng đầy đủ đã lưu.
+- Chốt điểm trước khi mở nhãn test. Chấm 1:1 trước bằng cách giữ toàn bộ lỗi và rút ngẫu nhiên 964 sản phẩm đạt, không hoàn lại, seed 2026. Sau đó dùng chính các dự đoán ấy để đối chiếu trên tỷ lệ tự nhiên.
 
-| Thời điểm dự đoán | Số mẫu | Precision | Recall | F1 | ROC-AUC |
-|---|---:|---:|---:|---:|---:|
-| Giữa chuyền · S30/S41 | 235.606 | 0,41% | 80,81% | 0,83% | 0,4983 |
-| Cuối chuyền · sau tín hiệu hoàn tất | 236.634 | 0,77% | 46,78% | 1,52% | 0,6491 |
+**Tham chiếu trên test gốc.** Precision đạt 1,16%, Recall đạt 82,57% với 67.810 báo nhầm. Tỷ lệ lỗi nền khoảng 0,407%. Precision trên mẫu 1:1 không đại diện cho dây chuyền có tỷ lệ lỗi này. Giai đoạn test đã được dùng trong các thí nghiệm trước nên cần xác nhận lại trên lô mới độc lập.
 
-Ở S30/S41, mô hình cảnh báo **79,29%** sản phẩm được chấm. Precision gần bằng tỷ lệ lỗi nền 0,407%. Trong 236.634 sản phẩm của giai đoạn test, [1.028 sản phẩm thiếu mốc S30/S41](results/online/coverage.csv), gồm 5 lỗi. Nếu tính cả 5 lỗi này là bỏ sót, Recall toàn chuyền đạt 775/964 = **80,39%**.
+Khi chỉ thay đổi mẫu sản phẩm đạt và giữ cố định 964 lỗi, mô hình và ngưỡng, [khoảng trung tâm 95% của Precision](results/online/decision/sensitivity.json) là 72,30–76,10%. Khoảng này chỉ mô tả biến động do lấy mẫu trên cùng tập test.
 
-Hai bảng trên dùng ngưỡng chính `primary` đã chọn từ validation. Ngưỡng thứ hai `natural` cũng được khóa trước khi chấm test, tối ưu theo tỷ lệ lỗi tự nhiên trên validation. Ở ngưỡng thứ hai, mô hình cuối chuyền phát hiện 75 lỗi và báo nhầm 747 lần trên test gốc, đạt Precision 9,12% và Recall 7,78%.
+## Tiền xử lý và kiểm tra rò rỉ
 
-### Nếu chỉ kiểm tra một phần sản phẩm
+1. Đọc dữ liệu theo khối và kiểm tra thứ tự mã. Đánh giá [882 cảm biến](results/online/development_audit/sensor_profiles.csv) theo mức thiếu, phân vị và dịch chuyển phân phối. Dùng train để xếp hạng cảm biến và đặt giới hạn phân vị. Giữ giá trị thiếu cho LightGBM.
+2. Tính độ lệch so với các sản phẩm hoàn tất trước đó, thời gian qua trạm và số đo cực trị. Chỉ lấy số đo S24/S25 nếu trạm đã ghi xong trước lúc sản phẩm kết thúc.
+3. Bổ sung mốc bắt đầu từ `test_date.csv.zip` không nhãn của cuộc thi. Tra hai mã liền kề trong các lượt **đã bắt đầu trước** quyết định hiện tại, kiểm tra có trùng mốc bắt đầu hay không. Mã gốc, tên tệp, nhãn và thời điểm hoàn tất của sản phẩm liền kề không phải đầu vào mô hình.
+4. [Phát lại nhật ký](results/online/decision/audit.json) theo 71.174 mốc kết thúc và đối chiếu đặc trưng của 1.160.969 dòng. Kiểm tra lại thứ hạng sau khi cắt bỏ các khối tương lai.
 
-Các cặp số là **Precision@k / Recall@k** khi xếp hạng toàn bộ điểm trên test gốc. Đây là mô phỏng ngân sách kiểm tra theo lô. Cảnh báo tại trạm sử dụng ngưỡng cố định và không cần biết thứ hạng của sản phẩm trong tương lai.
+Các phép đối chứng cho thấy giả định về thời điểm nhận mã có ảnh hưởng lớn. Nếu chỉ thấy sản phẩm khác sau khi chúng hoàn tất, trên validation quy về 1:1, Precision cao nhất khi yêu cầu Recall ≥ 70% chỉ đạt **56,60%** với điểm thô.
 
-| Mốc | Top 0,5% | Top 1% | Top 2% |
-|---|---:|---:|---:|
-| Giữa chuyền | 0,76% / 0,94% | 0,51% / 1,25% | 0,47% / 2,29% |
-| Cuối chuyền | 8,88% / 10,89% | 4,78% / 11,72% | 2,62% / 12,86% |
-
-[Chi tiết ngân sách](results/online/budgets.csv) · [Lượt chấm 1:1](results/online/balanced_first.csv) · [So sánh trên validation](results/online/validation.csv)
-
-## Thông tin có sẵn khi dự đoán
-
-- **Giữa chuyền** (`line`). Chốt sau khi nhận các phép đo cùng mốc thời gian đầu tiên tại S30 hoặc S41. Chỉ dùng thời điểm đến và số đo của chính sản phẩm đã ghi nhận tại các trạm cho phép. Bỏ số đo S24 và S25 vì mỗi trạm có thể có nhiều mốc ghi mà chưa xác định được số đo thuộc mốc nào. Nếu không có tín hiệu S30/S41, mô hình không phát dự đoán.
-- **Cuối chuyền** (`exit`). Giả định có tín hiệu kết thúc riêng cho từng sản phẩm trước khi công bố nhãn QA. Ngoài số đo của sản phẩm, mô hình này dùng thống kê các sản phẩm đã hoàn tất ở những mốc sớm hơn. Các cửa sổ đều kết thúc trước mốc hiện tại, không dùng nhãn lỗi.
-- Cả hai mô hình không dùng `Id` làm đặc trưng, không ghép sản phẩm liền trước hoặc sau theo mã và không đọc các tệp `test_*` của cuộc thi. `Id` chỉ dùng để kiểm tra sự khớp dòng. “Test gốc” là phần giữ lại từ dữ liệu Bosch có nhãn.
-
-[Kiểm tra thời gian](results/online/audit.json) trên 1.179.724 sản phẩm có mốc S30/S41 cho thấy khi xóa mọi lần đo về sau, toàn bộ đặc trưng được chọn cho dự đoán giữa chuyền vẫn giữ nguyên. Dữ liệu Bosch không cho biết độ trễ truyền tin thực tế. Trước khi triển khai cần đối chiếu thời điểm nhận tín hiệu với nhật ký vận hành và kiểm chứng trên một lô mới.
-
-## Chia dữ liệu và chọn mô hình
-
-1. Chia theo thời điểm bắt đầu ở phân vị 60% và 80%. Đơn vị thời gian trong mã bằng 0,01 đơn vị Bosch. Train kết thúc trước 99.142, validation bắt đầu từ 99.142 và kết thúc trước 135.656, test bắt đầu từ 135.656. Trong 1.183.747 sản phẩm, loại 582 dòng không có thời gian và 22.196 dòng đi qua ranh giới giữa hai giai đoạn. Các sản phẩm bắt đầu cùng lúc không bị phân tán giữa các tập.
-2. Xếp hạng biến bằng LightGBM trên train, giữ tối đa 125 biến. Huấn luyện bốn mô hình với tỷ lệ lấy mẫu lỗi/đạt lần lượt 1:10, 1:10, 1:30 và 1:30. Hiệu chỉnh điểm theo xác suất lấy mẫu trước khi lấy trung bình.
-3. So sánh các tổ hợp từ một đến bốn mô hình trên validation. Chọn ngưỡng chính tối đa hóa `min(Precision, Recall)` sau khi cho hai lớp tổng trọng số bằng nhau. Chỉ dùng thêm thống kê sản lượng nếu chỉ số này tăng ít nhất 1 điểm phần trăm. Chốt mô hình và cả hai ngưỡng trước khi đánh giá test.
-4. Kiểm tra dữ liệu tương lai, chấm 1:1 rồi chấm tỷ lệ tự nhiên. Tập test theo thời gian được tách từ bộ dữ liệu đã dùng trong các lần nghiên cứu, chưa phải một lô độc lập mới thu thập.
-
-[Phân chia train và validation](results/online/development.csv) · [Tạo đặc trưng](online/features.py) · [Huấn luyện](online/train.py) · [Kiểm tra rò rỉ](online/audit.py) · [Chấm điểm](online/evaluate.py)
+[So sánh cách tiền xử lý](results/online/development_audit/comparison.csv) · [Phân tích theo tuyến](results/online/development_audit/routes.csv) · [Đối chứng nhật ký](results/online/development_audit/external_comparison.csv) · [So sánh ngưỡng](results/online/development_audit/external_calibration.csv)
 
 ## Chạy lại
 
-Dùng Python 3.13 và [hai tệp ZIP gốc](data/download_data.md). Từ thư mục gốc dự án, chạy các lệnh PowerShell sau. Thay đường dẫn ở dòng cuối bằng thư mục chứa dữ liệu.
+Dùng Python 3.13 và [các tệp ZIP gốc](data/download_data.md). Chạy từ thư mục gốc trên PowerShell.
 
 ```powershell
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-online.txt
-.\.venv\Scripts\python.exe -m unittest online.test_online
-.\.venv\Scripts\python.exe -m online.run --raw "D:\Bosch\data\raw"
+.\.venv\Scripts\python.exe -m unittest discover -s online -t .
+.\.venv\Scripts\python.exe -m online.release --raw "D:\Bosch\data\raw"
 ```
 
-Lệnh cuối tạo lại trọng số trong `models/online/` và các bảng trong `results/online/`. Nếu chỉ cần xem kết quả, mở [notebook 10](notebooks/10_online.ipynb) trực tiếp trên GitHub.
+Lệnh cuối dùng trọng số đã lưu. Thêm `--refit` để huấn luyện lại LightGBM với cấu hình đã chọn hoặc `--study-all` để chạy thêm các thí nghiệm tiền xử lý. Tệp mô hình nằm trong `models/online/`. Bảng chấm chính nằm trong `results/online/decision/`.
 
-Các notebook 00–09 và kết quả ngoài `results/online/` thuộc hướng nghiên cứu theo lô. Chúng không tham gia huấn luyện hay chấm điểm hai mô hình trên băng chuyền.
+Các notebook 00–10 lưu các thí nghiệm phát triển. [Notebook 11](notebooks/11_decision.ipynb) là nơi đọc kết quả chính của mô hình một lần dự đoán.

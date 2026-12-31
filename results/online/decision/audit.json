@@ -1,0 +1,17 @@
+{
+  "arrival_only": true,
+  "rows_replayed": 1160969,
+  "distinct_exit_ticks": 71174,
+  "external_records": 1183748,
+  "strict_prior_matches": true,
+  "model_sha256": "5b0c8032738f6ab84f3fb2a2149edd4c981474ccab999722b4a94197365c70c4",
+  "policy_sha256": "96086b0b338e71e93191df59b58c8e6c7a8e008964df46faee5123439f3d3899",
+  "rank_prefix_checks": 4,
+  "order": [
+    "1:1",
+    "natural"
+  ],
+  "products_scored": 236634,
+  "duplicate_scores": 0,
+  "test_reused": true
+}

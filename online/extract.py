@@ -1,4 +1,4 @@
-"""Stream the two labeled Bosch input archives. No competition test files."""
+"""Stream Bosch input archives. Optional test_date contains timestamps only."""
 import os
 os.environ.setdefault("POLARS_MAX_THREADS", "4")
 from itertools import islice
@@ -9,8 +9,10 @@ import numpy as np
 import polars as pl
 
 
-def blocks(raw, table, size=8192):
-    name = f"train_{table}.csv"
+def blocks(raw, table, size=8192, external=False):
+    if external and table != "date":
+        raise ValueError("Only unlabeled station times are allowed")
+    name = ("test_" if external else "train_") + table + ".csv"
     with ZipFile(Path(raw) / (name + ".zip")) as archive, archive.open(name) as stream:
         header = stream.readline().decode().strip().split(",")
         assert header[0] == "Id" and len(set(header)) == len(header)
@@ -23,11 +25,11 @@ def station(column):
     return int(column.split("_")[1][1:])
 
 
-def scan_times(raw, work):
+def scan_times(raw, work, external=False):
     """Each tick is 0.01 Bosch units. Exclude labels from the event stream."""
     work.mkdir(parents=True, exist_ok=True)
     parts = []
-    for i, df in enumerate(blocks(raw, "date")):
+    for i, df in enumerate(blocks(raw, "date", external=external)):
         if not i:
             groups = [[c for c in df.columns[1:] if station(c) == s] for s in range(52)]
             assert all(groups) and "Response" not in df
@@ -42,7 +44,7 @@ def scan_times(raw, work):
             print("date", i, flush=True)
     clock = pl.concat(parts)
     assert clock["Id"].n_unique() == len(clock)
-    clock.write_parquet(work / "events.parquet")
+    clock.write_parquet(work / ("external.parquet" if external else "events.parquet"))
     print("date rows", len(clock), flush=True)
 
 

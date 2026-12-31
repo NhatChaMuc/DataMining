@@ -83,14 +83,14 @@ def inputs(work):
     return events, group, cuts, clocks
 
 
-def build_features(work):
+def build_features(work, stages=STAGES):
     events, _, _, _ = inputs(work)
     offset = 0
     for i, path in enumerate(sorted(work.glob("sensors_*.parquet"))):
         sensors = pl.read_parquet(path)
         chunk = events.slice(offset, len(sensors))
         offset += len(sensors)
-        for stage in STAGES:
+        for stage in stages:
             frame = snapshot(chunk, sensors, stage)
             frame.insert_column(0, sensors["Id"])
             frame.write_parquet(work / f"{stage}_{i:04d}.parquet")
@@ -129,9 +129,9 @@ def throughput(events, query):
     return pl.DataFrame(blocks)
 
 
-def add_history(work):
+def add_history(work, stages=STAGES):
     events, _, _, clocks = inputs(work)
-    for stage in STAGES:
+    for stage in stages:
         hist = throughput(events, clocks[stage])
         offset = 0
         for path in sorted(work.glob(f"{stage}_*.parquet")):

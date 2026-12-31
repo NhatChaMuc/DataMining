@@ -1,0 +1,8 @@
+{
+  "negatives_drawn": 964,
+  "fixed_true_positives": 796,
+  "median_precision": 0.7418452935694315,
+  "low_precision": 0.7229791099000908,
+  "high_precision": 0.7609942638623327,
+  "probability_in_band": 0.9999963380340098
+}

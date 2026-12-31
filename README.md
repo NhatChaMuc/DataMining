@@ -12,7 +12,7 @@ Mô hình phát hiện **796 trong 964 lỗi**, bỏ sót 168 lỗi và báo nh�
 
 **Điều kiện áp dụng.** Mã sản phẩm phải có ngay lúc vào chuyền và nhật ký phải được ghi đúng lúc. Nếu mã được cấp sau kiểm định hoặc thời gian được ghi hồi tố, đặc trưng ghép cặp có thể làm lộ thông tin tương lai. Dữ liệu Bosch không có thời điểm máy chủ thật sự nhận sự kiện. Cần xác minh giả định này trên dây chuyền trước khi triển khai.
 
-[Notebook kết quả](notebooks/11_decision.ipynb) · [Trọng số](models/online/live_start.txt) · [Ngưỡng đã khóa](models/online/decision.json) · [Bảng chỉ số](results/online/decision/metrics.csv)
+[Notebook kết quả](notebooks/05_final_evaluation.ipynb) · [Trọng số](models/online/live_start.txt) · [Ngưỡng đã khóa](models/online/decision.json) · [Bảng chỉ số](results/online/decision/metrics.csv)
 
 ## Cách đánh giá
 
@@ -36,17 +36,37 @@ Các phép đối chứng cho thấy giả định về thời điểm nhận m�
 
 [So sánh cách tiền xử lý](results/online/development_audit/comparison.csv) · [Phân tích theo tuyến](results/online/development_audit/routes.csv) · [Đối chứng nhật ký](results/online/development_audit/external_comparison.csv) · [So sánh ngưỡng](results/online/development_audit/external_calibration.csv)
 
-## Chạy lại
+## Chạy lại bằng 6 notebook
 
-Dùng Python 3.13 và [các tệp ZIP gốc](data/download_data.md). Chạy từ thư mục gốc trên PowerShell.
+Dùng Python 3.13. Chuẩn bị [ba tệp ZIP gốc](data/download_data.md) và chạy các lệnh sau từ thư mục gốc trên PowerShell. Đổi đường dẫn `BOSCH_RAW` theo vị trí dữ liệu hoặc bỏ dòng này nếu các ZIP nằm trong `data/raw/`.
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-online.txt
-.\.venv\Scripts\python.exe -m unittest discover -s online -t .
-.\.venv\Scripts\python.exe -m online.release --raw "D:\Bosch\data\raw"
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+$env:BOSCH_RAW = "D:\Bosch\data\raw"
+.\.venv\Scripts\python.exe -m jupyterlab
 ```
 
-Lệnh cuối dùng trọng số đã lưu. Thêm `--refit` để huấn luyện lại LightGBM với cấu hình đã chọn hoặc `--study-all` để chạy thêm các thí nghiệm tiền xử lý. Tệp mô hình nằm trong `models/online/`. Bảng chấm chính nằm trong `results/online/decision/`.
+Mở lần lượt các notebook từ 00 đến 05, chọn **Run All** và đợi từng notebook hoàn tất. Có thể tắt kernel sau mỗi notebook để trả lại bộ nhớ. Các bước trao đổi dữ liệu qua `data/processed/notebooks/`.
 
-Các notebook 00–10 lưu các thí nghiệm phát triển. [Notebook 11](notebooks/11_decision.ipynb) là nơi đọc kết quả chính của mô hình một lần dự đoán.
+| Thứ tự | Thao tác | Kết quả |
+|---|---|---|
+| [00 · Chuẩn bị](notebooks/00_setup.ipynb) | Đọc ZIP theo khối, tách nhãn, chia tập theo thời gian | [Kích thước từng tập](results/online/notebooks/split.csv) |
+| [01 · EDA](notebooks/01_eda.ipynb) | Phân tích tỷ lệ lỗi theo thời gian, trạm và tổ hợp trạm bằng FP-Growth | [Luật lộ trình](results/online/notebooks/rules.csv) |
+| [02 · Tiền xử lý](notebooks/02_split_and_preprocessing.ipynb) | Kiểm tra độ thiếu, độ lệch phân phối, tạo đặc trưng và phát lại nhật ký | [Hồ sơ cảm biến](results/online/development_audit/sensor_profiles.csv) |
+| [03 · Mô hình đối chứng](notebooks/03_anomaly_and_baselines.ipynb) | Chạy Isolation Forest, LOF, Autoencoder, Random Forest và LightGBM cơ sở | [Điểm validation](results/online/notebooks/validation_baselines.csv) · [Tỷ lệ nhãn](results/online/notebooks/label_ratio.csv) |
+| [04 · Huấn luyện](notebooks/04_training_and_validation.ipynb) | Huấn luyện LightGBM với bốn cách dùng nhật ký, chọn mô hình và khóa ngưỡng trên validation | [So sánh các cấu hình](results/online/development_audit/external_calibration.csv) |
+| [05 · Đánh giá](notebooks/05_final_evaluation.ipynb) | Chấm test 1:1 rồi đối chiếu test gốc, phân tích lỗi và so sánh khi giới hạn số lượt kiểm tra | [Chỉ số](results/online/decision/metrics.csv) · [Lỗi theo tuyến](results/online/notebooks/errors_by_route.csv) · [Giới hạn kiểm tra](results/online/notebooks/budgets.csv) |
+
+Notebook 04 ghi trọng số và ngưỡng vào `models/online/`. Notebook 05 kiểm tra chúng trước và sau khi chấm. Danh sách 20 cảnh báo bất thường ở bước 03 chỉ lưu mã sản phẩm trong tệp cục bộ `data/processed/notebooks/top20.csv`.
+
+### Chạy bằng dòng lệnh
+
+Sau khi cài đặt như trên, có thể kiểm tra mã và chấm với mô hình đã lưu bằng hai lệnh sau.
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s online -t .
+.\.venv\Scripts\python.exe -m online.release --raw "$env:BOSCH_RAW"
+```
+
+Nếu dùng `data/raw/`, có thể bỏ `--raw "$env:BOSCH_RAW"`. Thêm `--refit` để huấn luyện lại mô hình chính hoặc `--study-all` để khảo sát thêm các phương án tiền xử lý. Chế độ dòng lệnh dùng thư mục tạm riêng.

@@ -1,0 +1,4 @@
+Tập,Sản phẩm,Số lỗi,Bắt đầu sớm nhất,Kết thúc muộn nhất
+Train,690157,5091,0,99141
+Validation,234178,712,99142,135596
+Test,236634,Giữ kín,135656,171848

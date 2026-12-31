@@ -1,87 +1,66 @@
 # DM26-12 · Phát hiện sản phẩm lỗi trên dây chuyền Bosch
 
-Dự án so sánh phát hiện bất thường và phân lớp có giám sát trên dữ liệu [Bosch Production Line Performance](https://www.kaggle.com/competitions/bosch-production-line-performance/data). Mục tiêu là tìm được nhiều sản phẩm lỗi nhất trong số lượt kiểm tra cho phép.
+Dự án phát hiện sản phẩm lỗi trên dữ liệu [Bosch Production Line Performance](https://www.kaggle.com/competitions/bosch-production-line-performance/data).
 
-**Khi chỉ kiểm tra 1% sản phẩm**, LightGBM `wide_10` Precision@1% đạt **94,5%** và Recall@1% đạt **76,9%**.
+> **Lưu ý nhánh `fix/causal-past-pr70-80`:** Pipeline đã được cập nhật để **chống data leak (chỉ giữ thông tin quá khứ nhân quả)**, chọn ngưỡng OOF trên tỷ lệ **`1:1`** với mục tiêu **Precision trong khoảng 70%–80% và tối đa hóa Recall**, và **chỉ đánh giá trên Test `1:1`**. Các bảng số liệu hiện nằm trong `results/` vẫn là **kết quả cũ từ nhánh `main`** (chưa chạy lại trên dữ liệu gốc Bosch sau khi bỏ leak).
 
-## Kết quả của LightGBM
+## Thay đổi chính trên nhánh hiện tại
 
-`wide_10` dùng 200 biến và lấy mẫu train theo tỷ lệ **1 sản phẩm lỗi trên 10 sản phẩm đạt**. `thin_1` dùng 30 biến và được huấn luyện theo tỷ lệ 1:1. Các tỷ lệ trong bảng được viết theo thứ tự sản phẩm lỗi / sản phẩm đạt.
+1. **Chống data leak — chỉ giữ đặc trưng quá khứ nhân quả** ([00_setup.ipynb](notebooks/00_setup.ipynb), [06_tuning_and_ensemble.ipynb](notebooks/06_tuning_and_ensemble.ipynb)):
+   - Vô hiệu hóa việc đọc và ghép `test_date.csv.zip`.
+   - Loại bỏ toàn bộ đặc trưng nhìn tương lai / transductive: `ahead_*`, `batch_pair`, `batch_chain`, `batch_last`, cửa sổ đối xứng `batch_*_w`, `count_*_others`, `count_*_pairs`.
+   - Thay bằng `build_causal_past_features()` chỉ dùng quá khứ nhân quả:
+     - Sản phẩm liền trước `Id - 1`: `behind_pair`, `behind_lead`, `behind_start_gap` (chỉ khi `start_prev <= start_curr`); các cột hoàn tất (`behind_end_gap`, `behind_finish`, `behind_length`, `behind_duration`) chỉ khi `finish_prev < finish_curr`; và `behind_lag_*` / `behind_present_*` chỉ khi `entry_j < finish_curr`.
+     - Cửa sổ lùi nửa mở `[t - w, t)` cho `past_count_{st}_{w}`, `past_all_{w}`, `past_behind_pair_{w}`, `past_behind_delay_{w}`.
+     - Tách nguồn lịch sử: tập phát triển (`fold >= 0`) **không** tham chiếu dòng `holdout` (`fold < 0`).
+   - Thêm `assert_no_leak_features()` để chặn các cột rò rỉ tương lai/transductive ngay trước khi huấn luyện.
+   - Bổ sung tham số `qa_lag` trong `past_features()` (mặc định `QA_LAG = 0`, có thể tăng ví dụ `60` nếu nhãn QA có độ trễ); chỉ dùng nhãn của các fold huấn luyện có `finish < t - qa_lag`.
 
-| Mô hình | Train | Mục tiêu | Ngưỡng | Precision | Recall | F1 | ROC-AUC |
+2. **Chọn ngưỡng OOF cho Precision 70%–80%, tối đa hóa Recall** ([08_error_analysis.ipynb](notebooks/08_error_analysis.ipynb)):
+   - Quy tắc chính `recall_p70_80` chạy trên dự đoán ngoài fold (OOF) của tập phát triển với trọng số hai lớp bằng nhau (`1:1`), tuyệt đối **không** dùng nhãn Test.
+   - Ràng buộc **Precision ∈ [70%, 80%]** và tối đa hóa **Recall**; ưu tiên vùng đệm an toàn **`[72%, 78%]`** (`safe_interior`) để giảm nguy cơ trượt biên khi chấm trên Test `1:1` độc lập. Nếu không có điểm khả thi trong `[72%, 78%]` sẽ lùi về `[70%, 80%]`; nếu vẫn không có sẽ gắn `in_range=False` (`out_of_band`).
+   - Lưu thêm quy tắc phụ `balanced` (`max min(Precision, Recall)` trên `1:1`) để đối chiếu và ghi `evaluate_natural=false` vào `protocol.json`.
+
+3. **Chỉ đánh giá trên Test `1:1`** ([09_final_evaluation.ipynb](notebooks/09_final_evaluation.ipynb)):
+   - Dùng đúng ngưỡng đã khóa từ notebook `08`, không chỉnh ngưỡng trên nhãn Test.
+   - Bỏ qua đánh giá trên Test tỷ lệ tự nhiên (`0,58%`) và bỏ qua `inspection_budgets()` khi `evaluate_natural=false`.
+   - Kiểm tra `in_precision_range` (`0.70 <= precision <= 0.80`) cả trên mẫu Test `1:1` chính và qua **1.000 mẫu rút âm ngẫu nhiên** (giữ nguyên toàn bộ sản phẩm lỗi và ngưỡng đã khóa).
+
+## Trạng thái kiểm chứng
+
+- **Đã kiểm chứng trên dữ liệu tổng hợp:** cú pháp AST của cả 4 notebook đã sửa (`00`, `06`, `08`, `09`), bộ chặn `assert_no_leak_features()`, kiểm tra zero holdout leakage và nhân quả bit-for-bit cho quá khứ (`finish <= t_cut`), độ trễ `qa_lag=60`, logic chọn ngưỡng `recall_p70_80`, và smoke test end-to-end cho `score_internal_test()` chế độ chỉ `1:1`.
+- **Chưa chạy lại trên dữ liệu gốc Bosch:** cần tải dữ liệu gốc về `data/raw/` và thực thi lại các notebook để cập nhật kết quả thật trong `results/`.
+
+## Kết quả cũ tham khảo (nhánh `main`, trước khi bỏ leak)
+
+Các tệp trong `results/` hiện được sinh từ nhánh `main` (có dùng `test_date.csv.zip`, các biến nhìn tương lai `batch_pair`/`ahead_*` và ngưỡng `reference` cũ), chỉ nên dùng để đối chiếu trước–sau khi chạy lại:
+
+- [test_metrics.csv](results/balance/neighbors/routes/timeline/test_metrics.csv) · [oof_comparison.csv](results/balance/neighbors/routes/timeline/oof_comparison.csv) · [protocol.json](results/balance/neighbors/routes/timeline/protocol.json)
+- [inspection_budgets.csv](results/balance/neighbors/routes/timeline/inspection_budgets.csv) · [test_summary.json](results/balance/neighbors/routes/timeline/test_summary.json)
+
+| Mô hình (cũ) | Phân phối | Quy tắc | Ngưỡng | Precision | Recall | F1 | ROC-AUC |
 |---|---|---|---:|---:|---:|---:|---:|
-| `wide_10` | 1:10 | Tham chiếu | 0.01791413 | 94,46% | 76,89% | 84,78% | 92,14% |
-| `wide_10` | 1:10 | Cân bằng | 0.00252553 | 83,98% | 84,96% | 84,47% | 92,14% |
-| `wide_10` | 1:10 | Cân bằng | 0.13465202 | 40,79% | 38,44% | 39,58% | 92,06% |
-| `thin_1` | 1:1 | Tham chiếu | 0.01923755 | 93,95% | 77,83% | 85,14% | 92,01% |
+| `wide_10` | `1:1` | `reference` | 0.01791413 | 94,46% | 76,89% | 84,78% | 92,14% |
+| `wide_10` | `1:1` | `balanced` | 0.00252553 | 83,98% | 84,96% | 84,47% | 92,14% |
+| `wide_10` | Tự nhiên (`0,58%`) | `natural` | 0.13465202 | 40,79% | 38,44% | 39,58% | 92,06% |
 
-`wide_10` đạt **94,46% Precision và 76,89% Recall** tại ngưỡng tham chiếu. Hạ ngưỡng xuống 0.00252553 giúp phát hiện thêm 111 lỗi và tạo thêm 161 cảnh báo nhầm. Khi ước tính khối lượng kiểm tra trên dây chuyền có tỷ lệ lỗi khoảng 0,58%, dùng kết quả ở tỷ lệ tự nhiên.
+> Các số liệu trên **chưa** phản ánh hiệu năng sau khi loại bỏ các biến rò rỉ tương lai. Ngoài ra, tập Test `1:1` nội bộ chỉ phản ánh phân phối cân bằng (không phải tỷ lệ lỗi tự nhiên `0,58%`) và từng được quan sát trong quá trình phát triển.
 
-[Bảng kết quả đầy đủ](results/balance/neighbors/routes/timeline/test_metrics.csv) · [Ngưỡng và mục tiêu](results/balance/neighbors/routes/timeline/protocol.json) · [Tỷ lệ lấy mẫu train](results/balance/neighbors/routes/timeline/training.csv)
+## Cài đặt và chạy lại
 
-## So sánh theo số lượt kiểm tra
-
-Ba cột Top 0,5%, 1% và 2% ghi **Precision@k / Recall@k** khi kiểm tra các sản phẩm có điểm rủi ro cao nhất trên cùng tập test tự nhiên. PR-AUC đo trên toàn bộ thứ hạng. MCC được tính tại mức kiểm tra 1%.
-
-| Phương pháp | Top 0,5% | Top 1% | Top 2% | PR-AUC | MCC@1% |
-|---|---:|---:|---:|---:|---:|
-| Isolation Forest | 0,85% / 0,73% | 0,80% / 1,38% | 0,84% / 2,91% | 0,0063 | 0,0029 |
-| Local Outlier Factor | 0,59% / 0,51% | 0,72% / 1,24% | 0,82% / 2,83% | 0,0080 | 0,0018 |
-| Random Forest | 18,51% / 15,92% | 11,36% / 19,55% | 6,55% / 22,53% | 0,0652 | 0,1426 |
-| LightGBM cơ sở | 17,50% / 15,04% | 9,97% / 17,15% | 5,85% / 20,13% | 0,0621 | 0,1241 |
-| LightGBM `wide_10` | 43,36% / 37,28% | 26,87% / 46,22% | 17,25% / 59,38% | 0,3819 | 0,3475 |
-
-Isolation Forest và LOF chỉ học từ sản phẩm đạt. Các mô hình phân lớp dùng nhãn lỗi. Riêng `wide_10` có thêm thông tin thời gian của cả lô, nên chênh lệch còn phản ánh sự khác biệt về dữ liệu đầu vào.
-
-[Đối chiếu 15 kết quả theo mức kiểm tra](results/balance/neighbors/routes/timeline/inspection_budgets.csv) · [20 trường hợp bất thường](results/balance/advanced/anomaly20_summary.csv) · [Tỷ lệ lỗi theo lộ trình](results/target/routes.csv)
-
-## Ảnh hưởng của số nhãn lỗi
-
-Bảng ghi Recall@1% trên tập phát triển khi thay đổi tỷ lệ nhãn lỗi dùng để huấn luyện hai mô hình cơ sở.
-
-| Mô hình | 10% nhãn lỗi | 25% | 50% | 100% |
-|---|---:|---:|---:|---:|
-| Random Forest | 12,92% | 16,50% | 17,81% | 18,92% |
-| LightGBM cơ sở | 16,15% | 16,72% | 17,30% | 17,72% |
-
-[Chi tiết thí nghiệm nhãn](results/target/label_ratio.csv) · [Luật kết hợp theo lộ trình](results/target/rules.csv)
-
-## Dữ liệu và huấn luyện
-
-1. Đọc dữ liệu theo khối, ghép theo `Id`, loại cảm biến thiếu trên 95% trong phần huấn luyện và giữ giá trị thiếu cho LightGBM.
-2. Dùng các mốc trong `test_date.csv.zip` không nhãn của cuộc thi để xác định sản phẩm liền kề. Trong 5.503 lỗi ở tập phát triển, [4.200 sản phẩm](results/balance/neighbors/routes/timeline/pairs.csv) bắt đầu cùng lúc với sản phẩm có `Id` liền sau. Loại `Id` gốc và nguồn tệp khỏi đầu vào mô hình.
-3. Chia tập phát triển thành 5 fold phân tầng. Mỗi lượt chọn biến, lấy mẫu giảm lớp đa số và huấn luyện trên 4 fold. Dùng [dự đoán ngoài fold (OOF)](results/balance/neighbors/routes/timeline/oof_comparison.csv) để chọn mô hình và ngưỡng.
-
-**Giới hạn áp dụng.** Mô hình cần dữ liệu của sản phẩm đứng sau và giả định nhãn kiểm định trước đó đã có khi sản phẩm hoàn tất. Tập test nội bộ từng được dùng trong quá trình phát triển. Cần kiểm chứng trên lô mới trước khi triển khai.
-
-Các thí nghiệm bổ sung nằm trong [tiền xử lý](results/balance/preprocessing/ablation.csv), [mô hình theo trạm](results/balance/neighbors/routes/scores.csv) và [undersampling](results/balance/neighbors/routes/undersample/scores.csv).
-
-## Cài đặt và chạy
-
-Dùng Python 3.13. Các lệnh dưới đây dành cho PowerShell trên Windows.
+Dùng Python 3.13 trên Windows PowerShell:
 
 ```powershell
 git clone https://github.com/NhatChaMuc/DataMining.git
 Set-Location DataMining
+git checkout fix/causal-past-pr70-80
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m jupyterlab
 ```
 
-**Xem kết quả có sẵn.** Mở [notebook 08](notebooks/08_error_analysis.ipynb) để xem cách chọn ngưỡng và [notebook 09](notebooks/09_final_evaluation.ipynb) để xem kết quả chấm điểm.
+Đặt `train_numeric.csv`, `train_date.csv`, và `train_categorical.csv` vào `data/raw/` theo [hướng dẫn dữ liệu](data/download_data.md) (**không cần `test_date.csv.zip`**). Mỗi notebook tự gọi [00_setup.ipynb](notebooks/00_setup.ipynb).
 
-**Huấn luyện từ đầu.** Để giữ riêng kết quả đã tải về, mở PowerShell tại thư mục gốc của bản clone. Dùng một thư mục chạy mới, chưa có dữ liệu trung gian hoặc kết quả.
-
-```powershell
-New-Item -ItemType Directory -Path ..\DataMining-run\data\raw
-Copy-Item -LiteralPath .\notebooks -Destination ..\DataMining-run -Recurse
-.\.venv\Scripts\python.exe -m jupyterlab --ServerApp.root_dir=..\DataMining-run
-```
-
-Tải và giải nén `train_numeric.csv`, `train_date.csv` và `train_categorical.csv` vào `DataMining-run/data/raw/` theo [hướng dẫn dữ liệu](data/download_data.md). Đặt `test_date.csv.zip` nguyên dạng trong cùng thư mục. Mỗi notebook tự gọi [00](notebooks/00_setup.ipynb) để thiết lập môi trường.
-
-1. Chạy **01 → 06** lần lượt để [khám phá dữ liệu](notebooks/01_eda.ipynb), [tiền xử lý](notebooks/02_split_and_preprocessing.ipynb), [tạo đặc trưng](notebooks/03_feature_engineering.ipynb), [phát hiện bất thường](notebooks/04_anomaly_detection.ipynb), [phân lớp](notebooks/05_supervised_and_label_ratio.ipynb) và [huấn luyện mô hình theo lô](notebooks/06_tuning_and_ensemble.ipynb).
-2. Chạy lại **01** sau **06** để vẽ đầy đủ các biểu đồ dùng đặc trưng đã tạo. Chạy [07](notebooks/07_route_defect_rules.ipynb) để khai thác luật kết hợp và **08** để phân tích lỗi, chọn mô hình và lưu ngưỡng OOF.
-3. Chạy **09** để đánh giá theo cấu hình từ bước 08. Kết quả chính nằm ở phần cuối của notebook.
-
-Dữ liệu gốc, điểm dự đoán từng sản phẩm và trọng số mô hình được lưu trên máy. Thư mục `results/` chứa các bảng tổng hợp và [kết quả chính](results/balance/neighbors/routes/timeline/test_summary.json).
+- **Chạy từ đầu:** chạy lần lượt `01` → `02` → `03` → `04` → `05` → `06` → `08` → `09` (chạy thêm `07` nếu cần luật kết hợp theo lộ trình).
+- **Nếu đã có sẵn cache `data/processed/`:** chỉ cần chạy lại `06` (cells **71–75**) → `08` (cells **24–26**) → `09` (cells **10–13**).
+- Có thể tăng hằng `QA_LAG` trong `06_tuning_and_ensemble.ipynb` (cell 75) nếu muốn mô phỏng độ trễ gán nhãn QA chặt hơn.

@@ -8,12 +8,12 @@ Dự án so sánh phát hiện bất thường và phân lớp có giám sát tr
 
 `wide_10` dùng 200 biến và lấy mẫu train theo tỷ lệ **1 sản phẩm lỗi trên 10 sản phẩm đạt**. `thin_1` dùng 30 biến và được huấn luyện theo tỷ lệ 1:1. Các tỷ lệ trong bảng được viết theo thứ tự sản phẩm lỗi / sản phẩm đạt.
 
-| Mô hình | Train | Test | Mục tiêu | Ngưỡng | Precision | Recall | F1 | ROC-AUC |
-|---|---|---|---|---:|---:|---:|---:|---:|
-| `wide_10` | 1:10 | 1:1 | Tham chiếu | 0.01791413 | 94,46% | 76,89% | 84,78% | 92,14% |
-| `wide_10` | 1:10 | 1:1 | Cân bằng | 0.00252553 | 83,98% | 84,96% | 84,47% | 92,14% |
-| `wide_10` | 1:10 | Tự nhiên | Cân bằng | 0.13465202 | 40,79% | 38,44% | 39,58% | 92,06% |
-| `thin_1` | 1:1 | 1:1 | Tham chiếu | 0.01923755 | 93,95% | 77,83% | 85,14% | 92,01% |
+| Mô hình | Train | Mục tiêu | Ngưỡng | Precision | Recall | F1 | ROC-AUC |
+|---|---|---|---:|---:|---:|---:|---:|
+| `wide_10` | 1:10 | Tham chiếu | 0.01791413 | 94,46% | 76,89% | 84,78% | 92,14% |
+| `wide_10` | 1:10 | Cân bằng | 0.00252553 | 83,98% | 84,96% | 84,47% | 92,14% |
+| `wide_10` | 1:10 | Cân bằng | 0.13465202 | 40,79% | 38,44% | 39,58% | 92,06% |
+| `thin_1` | 1:1 | Tham chiếu | 0.01923755 | 93,95% | 77,83% | 85,14% | 92,01% |
 
 `wide_10` đạt **94,46% Precision và 76,89% Recall** tại ngưỡng tham chiếu. Hạ ngưỡng xuống 0.00252553 giúp phát hiện thêm 111 lỗi và tạo thêm 161 cảnh báo nhầm. Khi ước tính khối lượng kiểm tra trên dây chuyền có tỷ lệ lỗi khoảng 0,58%, dùng kết quả ở tỷ lệ tự nhiên.
 
